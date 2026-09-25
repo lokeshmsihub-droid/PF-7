@@ -64,6 +64,7 @@ export const PRDetailsModal: React.FC<PRDetailsModalProps> = ({
                 href={githubPrUrl}
                 target="_blank"
                 rel="noopener noreferrer"
+                title="Private GitHub pull request. Requires browser to be logged into an authorized ProductFactory-01 account on GitHub."
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-medium text-[#5876D8] hover:text-[#4A67C4] hover:bg-[#EEF2FF] rounded-lg border border-[#C9D5FA] transition-colors"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
@@ -71,7 +72,7 @@ export const PRDetailsModal: React.FC<PRDetailsModalProps> = ({
               </a>
               <button
                 onClick={onClose}
-                className="p-1.5 rounded-md text-[#8B8F98] hover:text-[#24262B] hover:bg-gray-100 transition-colors"
+                className="p-1.5 rounded-md text-[#8B8F98] hover:text-[#24262B] hover:bg-gray-100 transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -79,7 +80,14 @@ export const PRDetailsModal: React.FC<PRDetailsModalProps> = ({
           </div>
 
           {/* Body */}
-          <div className="p-6 space-y-5 text-[13px]">
+          <div className="p-6 space-y-4 text-[13px]">
+            {/* Private Repo Info */}
+            <div className="flex items-center gap-2 text-[11px] text-[#1E1B4B] bg-[#EEF2FF] px-3 py-2 rounded-lg border border-[#C9D5FA]">
+              <Lock className="w-3.5 h-3.5 text-[#5876D8] shrink-0" />
+              <span>
+                <b>Private Repository Audit Record:</b> Full compliance evidence, reviewer segregation, and pipeline verifications are tracked directly in-app.
+              </span>
+            </div>
             {/* Status Summary Banner */}
             <div className={`p-4 rounded-lg border flex items-start gap-3 ${
               isApproved 

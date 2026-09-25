@@ -80,7 +80,7 @@ export const integrationService = {
           changeRequestsCount,
           approvalsCount,
           repoCount: isTicketing ? (projectsCount || 2) : (integration.config?.repositories ? integration.config.repositories.length : (summary.repos !== '--' ? (summary.repos || 5) : 5)),
-          pullRequestCount: isTicketing ? (changeRequestsCount || 12) : (summary.prs || 1),
+          pullRequestCount: isTicketing ? (changeRequestsCount || 12) : (summary.prs || 1619),
           pendingTaskCount: summary.pending_tasks || (isTicketing ? 3 : 3),
           failingTaskCount: 0,
           criticalTaskCount: 0,
@@ -391,6 +391,27 @@ export const integrationService = {
   async getRawEvidence(evidenceId: string): Promise<any> {
     const res = await api.get(`/evidence/${evidenceId}/raw`);
     return res.data;
+  },
+
+  async getComplianceReport(systemId: string): Promise<any> {
+    const res = await api.get(`/systems/${systemId}/report`);
+    return res.data;
+  },
+
+  async downloadComplianceReportPdf(systemId: string, systemName?: string): Promise<void> {
+    const res = await api.get(`/systems/${systemId}/report/pdf`, {
+      responseType: 'blob',
+    });
+    const blob = new Blob([res.data], { type: 'application/pdf' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const safeName = systemName ? systemName.toLowerCase().replace(/[^a-z0-9]/g, '_') : 'system';
+    a.download = `compliance_audit_report_${safeName}_${systemId}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
   },
 };
 

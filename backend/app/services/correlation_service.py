@@ -36,12 +36,17 @@ class CorrelationService:
             cursor = mongo.db.raw_events.find({
                 "tenant_id": tenant_id,
                 "event_type": "pull_request",
-                "payload.pull_request.head.sha": commit_sha
+                "$or": [
+                    {"payload.head.sha": commit_sha},
+                    {"payload.pull_request.head.sha": commit_sha},
+                    {"payload.merge_commit_sha": commit_sha},
+                    {"payload.pull_request.merge_commit_sha": commit_sha}
+                ]
             })
             change_ids = []
             for event in cursor:
-                if "payload" in event:
-                    pr = event["payload"].get("pull_request", {})
+                if "payload" in event and event["payload"]:
+                    pr = event["payload"].get("pull_request") or event["payload"]
                     pr_num = pr.get("number")
                     if pr_num:
                         change_ids.append(f"chg-pr-{pr_num}")
@@ -141,7 +146,17 @@ class CorrelationService:
                 matching_change = self.db.query(ChangeORM).filter_by(change_id=change_ids[0], tenant_id=tenant_id).first()
                 if matching_change:
                     method = "COMMIT_SHA_MATCH"
-                    evidence = f"Test commit {test.commit_id} matches PR head commit"
+            # Direct match against ChangeORM commit / external_id
+            if not matching_change and test.commit_id:
+                matching_change = self.db.query(ChangeORM).filter(
+                    ChangeORM.tenant_id == tenant_id,
+                    (ChangeORM.external_id == test.commit_id) |
+                    (ChangeORM.change_id == f"chg-com-{test.commit_id[:8]}") |
+                    (ChangeORM.external_id.startswith(test.commit_id[:8]))
+                ).first()
+                if matching_change:
+                    method = "COMMIT_SHA_MATCH"
+                    evidence = f"Test commit {test.commit_id[:8]} matches change {matching_change.change_id}"
 
             # Fallback ONLY for mock/test commit strings
             if not matching_change:
@@ -239,6 +254,18 @@ class CorrelationService:
                 if matching_change:
                     method = "DEPLOYMENT_COMMIT_MATCH"
                     evidence = f"Deployment commit {deploy.commit_id} matches PR head commit"
+
+            # Direct match against ChangeORM commit / external_id
+            if not matching_change and deploy.commit_id:
+                matching_change = self.db.query(ChangeORM).filter(
+                    ChangeORM.tenant_id == tenant_id,
+                    (ChangeORM.external_id == deploy.commit_id) |
+                    (ChangeORM.change_id == f"chg-com-{deploy.commit_id[:8]}") |
+                    (ChangeORM.external_id.startswith(deploy.commit_id[:8]))
+                ).first()
+                if matching_change:
+                    method = "DEPLOYMENT_COMMIT_MATCH"
+                    evidence = f"Deployment commit {deploy.commit_id[:8]} matches change {matching_change.change_id}"
 
             # Fallback ONLY for mock/test commit strings
             if not matching_change:

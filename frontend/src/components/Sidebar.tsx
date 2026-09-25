@@ -1,7 +1,7 @@
 import React from 'react';
 import { GitBranch, Settings, ShieldCheck, ChevronRight } from 'lucide-react';
 
-export type NavItem = 'change-management' | 'settings';
+export type NavItem = 'change-management' | 'vulnerabilities' | 'settings';
 
 interface SidebarProps {
   activeNav: NavItem;
@@ -56,6 +56,27 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeNav, onSelectNav, onOpen
               }`}
             />
             <span className="truncate">Change Management</span>
+          </button>
+
+          {/* Vulnerabilities Item */}
+          <button
+            id="nav-vulnerabilities"
+            onClick={() => onSelectNav('vulnerabilities')}
+            className={`w-full relative flex items-center gap-3 px-3.5 py-2.5 rounded-md text-[13px] font-medium transition-colors text-left ${
+              activeNav === 'vulnerabilities'
+                ? 'bg-[#F7F8FA] text-[#24262B] font-semibold'
+                : 'text-[#666A73] hover:bg-[#FAFAFB] hover:text-[#24262B]'
+            }`}
+          >
+            {activeNav === 'vulnerabilities' && (
+              <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] bg-[#E89562] rounded-r" />
+            )}
+            <ShieldCheck
+              className={`w-4 h-4 shrink-0 ${
+                activeNav === 'vulnerabilities' ? 'text-[#5876D8]' : 'text-[#8B8F98]'
+              }`}
+            />
+            <span className="truncate">Vulnerabilities</span>
           </button>
 
           {/* Settings Utility Item */}

@@ -14,6 +14,7 @@ import { ViewFixDrawer } from './components/ViewFixDrawer';
 import { DeleteConfirmModal } from './components/DeleteConfirmModal';
 import { SettingsModal } from './components/SettingsModal';
 import { ToastContainer } from './components/ToastContainer';
+import { VulnerabilityPage } from './components/VulnerabilityPage';
 
 type MainTopTab = 'systems' | 'monitoring';
 
@@ -105,6 +106,7 @@ export default function App() {
     const intervalId = setInterval(() => {
       integrationService.getSystems().then(setSystems);
       monitoringService.getMonitoringOverview().then(setMonitoringOverview);
+      monitoringService.getMonitoringActivity().then(setMonitoringEvents);
     }, 10000);
 
     return () => {
@@ -120,7 +122,12 @@ export default function App() {
     : null;
 
   // Header Breadcrumbs calculation
-  const breadcrumbs = activeSystem
+  const breadcrumbs = activeNav === 'vulnerabilities'
+    ? [
+        { label: 'Vulnerability Management' },
+        { label: 'Native Scanning Fleet' },
+      ]
+    : activeSystem
     ? [
       {
         label: 'Change Management',
@@ -164,7 +171,12 @@ export default function App() {
       {/* Fixed Left Sidebar */}
       <Sidebar
         activeNav={activeNav}
-        onSelectNav={(nav) => setActiveNav(nav)}
+        onSelectNav={(nav) => {
+          setActiveNav(nav);
+          if (nav === 'vulnerabilities') {
+            handleSelectSystemId(null);
+          }
+        }}
         onOpenSettings={() => setIsSettingsOpen(true)}
       />
 
@@ -184,7 +196,15 @@ export default function App() {
         {/* Scrollable Main Body */}
         <main className="flex-1 overflow-y-auto px-8 py-6">
           <div className="max-w-[1240px] mx-auto space-y-6">
-            {activeSystem ? (
+            {activeNav === 'vulnerabilities' ? (
+              <VulnerabilityPage
+                systems={systems}
+                onShowToast={addToast}
+                onOpenAddSystem={() => setIsAddDrawerOpen(true)}
+                onOpenManage={(sys) => setManageSystem(sys)}
+                onOpenViewFix={(ctrl) => setViewFixControl(ctrl)}
+              />
+            ) : activeSystem ? (
               <SystemDetailsPage
                 system={activeSystem}
                 allSystems={systems}

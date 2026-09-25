@@ -86,6 +86,9 @@ export const AddSystemDrawer: React.FC<AddSystemDrawerProps> = ({ isOpen, onClos
       const res = await integrationService.testConnection(selectedProvider, organization, token);
       setTestResult(res);
       setStep('test-result');
+      if (res.success && token.trim()) {
+        fetchAccessibleRepos(token.trim());
+      }
     } catch (err: any) {
       setTestResult({ success: false, error: err?.message || 'Connection test failed.' });
       setStep('test-result');
@@ -433,7 +436,18 @@ export const AddSystemDrawer: React.FC<AddSystemDrawerProps> = ({ isOpen, onClos
                         <input
                           type={showToken ? 'text' : 'password'}
                           value={token}
-                          onChange={(e) => setToken(e.target.value)}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setToken(val);
+                            if (val.trim().length > 25 && repoScope === 'selected') {
+                              fetchAccessibleRepos(val.trim());
+                            }
+                          }}
+                          onBlur={() => {
+                            if (token.trim().length > 15) {
+                              fetchAccessibleRepos(token.trim());
+                            }
+                          }}
                           className="w-full text-[13px] text-[#24262B] bg-[#FAFAFB] border border-[#E8E9ED] rounded-md pl-3 pr-10 py-2 focus:outline-none focus:border-[#5876D8] font-mono"
                           placeholder="••••••••••••••••••••••••••••"
                         />
@@ -507,8 +521,8 @@ export const AddSystemDrawer: React.FC<AddSystemDrawerProps> = ({ isOpen, onClos
                           type="button"
                           onClick={() => {
                             setRepoScope('selected');
-                            if (!hasFetchedRepos) {
-                              fetchAccessibleRepos();
+                            if (!hasFetchedRepos && token.trim()) {
+                              fetchAccessibleRepos(token.trim());
                             }
                           }}
                           className={`p-2.5 rounded-md border text-left text-[12px] font-medium transition-colors ${
@@ -531,7 +545,7 @@ export const AddSystemDrawer: React.FC<AddSystemDrawerProps> = ({ isOpen, onClos
                               Select Repositories to Monitor
                             </span>
                             <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#EEF2FF] text-[#5876D8] border border-[#C9D5FA]">
-                              {selectedRepos.length} of {discoveredRepos.length || 5} selected
+                              {selectedRepos.length} of {discoveredRepos.length} selected
                             </span>
                           </div>
                           <button
@@ -541,7 +555,7 @@ export const AddSystemDrawer: React.FC<AddSystemDrawerProps> = ({ isOpen, onClos
                             className="text-[11px] text-[#5876D8] hover:text-[#4965C5] font-medium flex items-center gap-1 cursor-pointer"
                           >
                             <RefreshCw className={`w-3 h-3 ${isDiscoveringRepos ? 'animate-spin' : ''}`} />
-                            <span>{isDiscoveringRepos ? 'Fetching...' : 'Refresh'}</span>
+                            <span>{isDiscoveringRepos ? 'Validating...' : 'Refresh'}</span>
                           </button>
                         </div>
 
@@ -560,16 +574,7 @@ export const AddSystemDrawer: React.FC<AddSystemDrawerProps> = ({ isOpen, onClos
                           <button
                             type="button"
                             onClick={() => {
-                              const reposToSelect = discoveredRepos.length > 0
-                                ? discoveredRepos.map(r => r.full_name)
-                                : [
-                                    'mastermayhem-OP/symbiote',
-                                    'mastermayhem-OP/ChatBot',
-                                    'Vetri1706/support-ticket-classifier',
-                                    'ms-lokesh/AR-Project',
-                                    'ms-lokesh/Compliance'
-                                  ];
-                              setSelectedRepos(reposToSelect);
+                              setSelectedRepos(discoveredRepos.map(r => r.full_name));
                             }}
                             className="text-[11px] font-medium px-2 py-1 bg-white border border-[#E8E9ED] hover:bg-[#FAFAFB] text-[#24262B] rounded shadow-2xs shrink-0 cursor-pointer"
                           >
@@ -589,22 +594,35 @@ export const AddSystemDrawer: React.FC<AddSystemDrawerProps> = ({ isOpen, onClos
                           {isDiscoveringRepos ? (
                             <div className="py-6 text-center text-[#8B8F98] text-[12px] flex items-center justify-center gap-2">
                               <RefreshCw className="w-4 h-4 animate-spin text-[#5876D8]" />
-                              <span>Discovering accessible repositories for your token...</span>
+                              <span>Validating token permissions & discovering authorized repositories...</span>
                             </div>
                           ) : (
                             (() => {
-                              const list = (discoveredRepos.length > 0 ? discoveredRepos : [
-                                { id: 101, name: 'symbiote', full_name: 'mastermayhem-OP/symbiote', private: false },
-                                { id: 102, name: 'ChatBot', full_name: 'mastermayhem-OP/ChatBot', private: false },
-                                { id: 103, name: 'support-ticket-classifier', full_name: 'Vetri1706/support-ticket-classifier', private: false },
-                                { id: 104, name: 'AR-Project', full_name: 'ms-lokesh/AR-Project', private: false },
-                                { id: 105, name: 'Compliance', full_name: 'ms-lokesh/Compliance', private: false },
-                              ]).filter(r =>
+                              if (!token.trim()) {
+                                return (
+                                  <div className="py-6 px-4 text-center text-[#8B8F98] text-[12px]">
+                                    Enter your Personal Access Token above to automatically discover and validate your repositories.
+                                  </div>
+                                );
+                              }
+
+                              if (hasFetchedRepos && discoveredRepos.length === 0) {
+                                return (
+                                  <div className="py-6 px-4 text-center space-y-1">
+                                    <div className="text-[12px] font-medium text-[#24262B]">No authorized repositories found</div>
+                                    <div className="text-[11px] text-[#8B8F98]">
+                                      No repositories matched this token's permission grants. You can also specify a Direct Repository URL below.
+                                    </div>
+                                  </div>
+                                );
+                              }
+
+                              const list = discoveredRepos.filter(r =>
                                 r.full_name.toLowerCase().includes(repoSearchQuery.toLowerCase()) ||
                                 r.name.toLowerCase().includes(repoSearchQuery.toLowerCase())
                               );
 
-                              if (list.length === 0) {
+                              if (list.length === 0 && repoSearchQuery.trim()) {
                                 return (
                                   <div className="py-4 text-center text-[#8B8F98] text-[12px]">
                                     No repositories found matching "{repoSearchQuery}"
@@ -635,13 +653,18 @@ export const AddSystemDrawer: React.FC<AddSystemDrawerProps> = ({ isOpen, onClos
                                         className="rounded text-[#5876D8] focus:ring-[#5876D8]"
                                       />
                                       <GitBranch className="w-3.5 h-3.5 text-[#5876D8] shrink-0" />
-                                      <span className="text-[12px] font-medium text-[#24262B] truncate">
+                                      <span className="text-[12px] font-medium text-[#24262B] truncate" title={repo.full_name}>
                                         {repo.full_name}
                                       </span>
                                     </div>
-                                    <span className="text-[10px] uppercase font-semibold px-1.5 py-0.5 rounded bg-white border border-[#E2E8F0] text-[#64748B] shrink-0">
-                                      {repo.private ? 'Private' : 'Public'}
-                                    </span>
+                                    <div className="flex items-center gap-1.5 shrink-0">
+                                      <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#EAF7EF] border border-[#BBF7D0] text-[#15803D]">
+                                        Verified Access
+                                      </span>
+                                      <span className="text-[10px] uppercase font-semibold px-1.5 py-0.5 rounded bg-white border border-[#E2E8F0] text-[#64748B]">
+                                        {repo.private ? 'Private' : 'Public'}
+                                      </span>
+                                    </div>
                                   </label>
                                 );
                               });
@@ -649,7 +672,7 @@ export const AddSystemDrawer: React.FC<AddSystemDrawerProps> = ({ isOpen, onClos
                           )}
                         </div>
 
-                        {selectedRepos.length === 0 && (
+                        {selectedRepos.length === 0 && discoveredRepos.length > 0 && (
                           <p className="text-[11px] text-[#D96B6B] flex items-center gap-1 font-medium">
                             <AlertCircle className="w-3.5 h-3.5" />
                             Please select at least one repository to monitor.

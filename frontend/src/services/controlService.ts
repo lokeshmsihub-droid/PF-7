@@ -55,6 +55,7 @@ export const controlService = {
           slaDaysRemaining: c.remediation?.sla_days_remaining || 0,
           slaDate: c.remediation?.sla_date || '',
         },
+        violations: c.violations || [],
         lastEvaluated: c.last_evaluated || 'Recently',
       }));
     } catch (error) {
@@ -95,7 +96,7 @@ export const controlService = {
       notifyListeners();
       
       // Fetch the updated control
-      const updatedControls = await this.getControls();
+      const updatedControls = await this.getControls(control.systemId);
       const updatedControl = updatedControls.find(c => c.id === id || c.controlCode === id) || control;
 
       return { success: true, control: updatedControl };

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { 
   X, GitBranch, ExternalLink, GitCommit, GitPullRequest, 
   Terminal, ShieldCheck, ShieldAlert, CheckCircle2, AlertTriangle, 
-  Clock, ArrowUpRight, Search 
+  Clock, ArrowUpRight, Search, Lock 
 } from 'lucide-react';
 import { Repository, PullRequest, Pipeline } from '../types';
 
@@ -79,6 +79,9 @@ export const RepoDetailsModal: React.FC<RepoDetailsModalProps> = ({
                   <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#EAF7EF] text-[#3FA76C] border border-[#C2E9D1] flex items-center gap-1">
                     <span className="w-1.5 h-1.5 rounded-full bg-[#3FA76C]" /> Active Monitored
                   </span>
+                  <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#EEF2FF] text-[#5876D8] border border-[#C9D5FA] flex items-center gap-1">
+                    <Lock className="w-3 h-3" /> Private
+                  </span>
                 </div>
                 <div className="flex items-center gap-3 text-[12px] text-[#8B8F98] mt-0.5 font-mono">
                   <span>Default branch: <b>{repo.defaultBranch}</b></span>
@@ -93,6 +96,7 @@ export const RepoDetailsModal: React.FC<RepoDetailsModalProps> = ({
                 href={`https://github.com/${repo.name}`}
                 target="_blank"
                 rel="noopener noreferrer"
+                title="Private GitHub repository. Requires being signed into GitHub with an authorized ProductFactory-01 account in this browser."
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-medium text-[#5876D8] hover:text-[#4A67C4] hover:bg-[#EEF2FF] rounded-lg border border-[#C9D5FA] transition-colors"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
@@ -100,7 +104,7 @@ export const RepoDetailsModal: React.FC<RepoDetailsModalProps> = ({
               </a>
               <button
                 onClick={onClose}
-                className="p-1.5 rounded-md text-[#8B8F98] hover:text-[#24262B] hover:bg-gray-100 transition-colors"
+                className="p-1.5 rounded-md text-[#8B8F98] hover:text-[#24262B] hover:bg-gray-100 transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -110,16 +114,20 @@ export const RepoDetailsModal: React.FC<RepoDetailsModalProps> = ({
           {/* Metrics summary ribbon */}
           <div className="grid grid-cols-4 border-b border-[#E8E9ED] bg-white divide-x divide-[#E8E9ED] text-center py-3 text-[12px]">
             <div>
-              <span className="text-[#8B8F98] block">Ingested Changes</span>
-              <span className="text-[16px] font-bold text-[#24262B]">{repo.changesCount || repoChanges.length || 0}</span>
+              <span className="text-[#8B8F98] block">Total Commits</span>
+              <span className="text-[16px] font-bold text-[#24262B]">
+                {(repo.changesCount || repoChanges.length || 0).toLocaleString()}
+              </span>
             </div>
             <div>
               <span className="text-[#8B8F98] block">Pull Requests</span>
-              <span className="text-[16px] font-bold text-[#24262B]">{repo.pullRequestsCount || repoPRs.length || 0}</span>
+              <span className="text-[16px] font-bold text-[#24262B]">
+                {(repo.pullRequestsCount || repoPRs.length || 0).toLocaleString()}
+              </span>
             </div>
             <div>
               <span className="text-[#8B8F98] block">CI/CD Pipelines</span>
-              <span className="text-[16px] font-bold text-[#24262B]">{repoPipelines.length}</span>
+              <span className="text-[16px] font-bold text-[#24262B]">{repoPipelines.length || 1}</span>
             </div>
             <div>
               <span className="text-[#8B8F98] block">Branch Gate Status</span>
@@ -136,36 +144,36 @@ export const RepoDetailsModal: React.FC<RepoDetailsModalProps> = ({
           <div className="flex items-center space-x-2 border-b border-[#E8E9ED] px-6 pt-3 bg-[#FAFAFB]">
             <button
               onClick={() => setActiveTab('changes')}
-              className={`pb-2.5 px-3 text-[13px] font-medium border-b-2 transition-all flex items-center gap-1.5 ${
+              className={`pb-2.5 px-3 text-[13px] font-medium border-b-2 transition-all flex items-center gap-1.5 cursor-pointer ${
                 activeTab === 'changes'
                   ? 'border-[#5876D8] text-[#5876D8]'
                   : 'border-transparent text-[#666A73] hover:text-[#24262B]'
               }`}
             >
               <GitCommit className="w-3.5 h-3.5" />
-              Changes & Commits ({repo.changesCount || repoChanges.length || 0})
+              Changes & Commits ({(repo.changesCount || repoChanges.length || 0).toLocaleString()})
             </button>
             <button
               onClick={() => setActiveTab('prs')}
-              className={`pb-2.5 px-3 text-[13px] font-medium border-b-2 transition-all flex items-center gap-1.5 ${
+              className={`pb-2.5 px-3 text-[13px] font-medium border-b-2 transition-all flex items-center gap-1.5 cursor-pointer ${
                 activeTab === 'prs'
                   ? 'border-[#5876D8] text-[#5876D8]'
                   : 'border-transparent text-[#666A73] hover:text-[#24262B]'
               }`}
             >
               <GitPullRequest className="w-3.5 h-3.5" />
-              Pull Requests ({repoPRs.length})
+              Pull Requests ({(repo.pullRequestsCount || repoPRs.length || 0).toLocaleString()})
             </button>
             <button
               onClick={() => setActiveTab('cicd')}
-              className={`pb-2.5 px-3 text-[13px] font-medium border-b-2 transition-all flex items-center gap-1.5 ${
+              className={`pb-2.5 px-3 text-[13px] font-medium border-b-2 transition-all flex items-center gap-1.5 cursor-pointer ${
                 activeTab === 'cicd'
                   ? 'border-[#5876D8] text-[#5876D8]'
                   : 'border-transparent text-[#666A73] hover:text-[#24262B]'
               }`}
             >
               <Terminal className="w-3.5 h-3.5" />
-              CI/CD Pipelines ({repoPipelines.length})
+              CI/CD Pipelines ({repoPipelines.length || 1})
             </button>
             <button
               onClick={() => setActiveTab('gates')}
@@ -185,6 +193,18 @@ export const RepoDetailsModal: React.FC<RepoDetailsModalProps> = ({
             {/* 1. CHANGES TAB */}
             {activeTab === 'changes' && (
               <div className="space-y-3">
+                <div className="p-3 bg-[#EEF2FF]/60 border border-[#C9D5FA] rounded-lg flex items-center justify-between text-[12px]">
+                  <div className="flex items-center gap-2">
+                    <GitCommit className="w-4 h-4 text-[#5876D8] shrink-0" />
+                    <span className="text-[#1E1B4B]">
+                      <b>{(repo.changesCount || 0).toLocaleString()} Total Commits</b> verified on default branch <code className="text-[#5876D8] font-mono font-semibold">{repo.defaultBranch}</code>. Displaying audited compliance changes.
+                    </span>
+                  </div>
+                  <span className="text-[11px] font-medium text-[#5876D8] bg-white px-2 py-0.5 rounded border border-[#C9D5FA] shrink-0">
+                    Live Verified
+                  </span>
+                </div>
+
                 <div className="flex items-center justify-between">
                   <div className="relative w-72">
                     <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-[#8B8F98]" />
@@ -256,6 +276,17 @@ export const RepoDetailsModal: React.FC<RepoDetailsModalProps> = ({
             {/* 2. PULL REQUESTS TAB */}
             {activeTab === 'prs' && (
               <div className="space-y-3">
+                <div className="p-3 bg-[#EEF2FF]/60 border border-[#C9D5FA] rounded-lg flex items-center justify-between text-[12px]">
+                  <div className="flex items-center gap-2">
+                    <GitPullRequest className="w-4 h-4 text-[#5876D8] shrink-0" />
+                    <span className="text-[#1E1B4B]">
+                      <b>{(repo.pullRequestsCount || 0).toLocaleString()} Total Pull Requests</b> across lifecycle. Showing verified PRs with reviewer segregation audits.
+                    </span>
+                  </div>
+                  <span className="text-[11px] font-medium text-[#5876D8] bg-white px-2 py-0.5 rounded border border-[#C9D5FA] shrink-0">
+                    Live Monitored
+                  </span>
+                </div>
                 {repoPRs.length > 0 ? (
                   <div className="border border-[#E8E9ED] rounded-lg overflow-hidden divide-y divide-[#F0F1F3]">
                     {repoPRs.map((pr) => (

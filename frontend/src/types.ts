@@ -112,6 +112,19 @@ export interface ControlEvidence {
   details: string;
 }
 
+export interface PolicyViolation {
+  id: string;
+  recordId: string;
+  title: string;
+  actor?: string;
+  violationType: string;
+  details: string;
+  url?: string;
+  timestamp?: string;
+  impactedControls?: string[];
+  crossControlExplanation?: string;
+}
+
 export interface Control {
   id: string;
   systemId: string;
@@ -140,6 +153,7 @@ export interface Control {
     slaDaysRemaining: number;
     slaDate: string;
   };
+  violations?: PolicyViolation[];
   lastEvaluated: string;
 }
 
@@ -160,6 +174,11 @@ export interface MonitoringOverview {
   changesDetected: number;
   reEvaluations: number;
   pendingTasks: number;
+  complianceRate?: number;
+  passingControlsCount?: number;
+  totalControlsCount?: number;
+  activeProviders?: string[];
+  monitoredRepositoriesCount?: number;
   webhookStatus: 'active' | 'degraded' | 'inactive';
   periodicSyncStatus: 'active' | 'paused';
   lastSync: string;
@@ -237,6 +256,7 @@ export interface CheckExplanation {
   observed: string;
   assertions: EvaluationAssertion[];
   provenance_chain: ProvenanceChainStep[];
+  violations?: PolicyViolation[];
   evidence: Array<{
     evidence_id: string;
     evidence_type: string;

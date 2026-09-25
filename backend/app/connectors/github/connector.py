@@ -125,6 +125,54 @@ class GitHubConnector(BaseConnector):
                     break
                 page += 1
 
+            # Concurrently validate access permissions for candidate repos
+            # GitHub's /user/repos returns all public repos and collaborator repos even if
+            # a fine-grained PAT is explicitly restricted to only specific repositories.
+            def check_repo_access(repo: Dict[str, Any]) -> bool:
+                # Private repositories returned by /user/repos are guaranteed authorized
+                if repo.get("private") is True:
+                    return True
+                
+                full_name = repo.get("full_name") or repo.get("name")
+                try:
+                    # Probe collaborator endpoint - fine-grained PAT returns 403 Forbidden for ungranted repos
+                    res = self._client.get(f"/repos/{full_name}/collaborators", params={"per_page": 1})
+                    if res.status_code == 200:
+                        return True
+                    if res.status_code == 403 and "Resource not accessible by personal access token" in res.text:
+                        return False
+                    
+                    # Secondary probe: actions permissions
+                    res_act = self._client.get(f"/repos/{full_name}/actions/permissions")
+                    if res_act.status_code == 200:
+                        return True
+                    if res_act.status_code == 403 and "Resource not accessible by personal access token" in res_act.text:
+                        return False
+
+                    # For classic PATs, verify push or admin permission
+                    perms = repo.get("permissions", {})
+                    if perms.get("push") or perms.get("admin"):
+                        return True
+                    return False
+                except Exception:
+                    return False
+
+            from concurrent.futures import ThreadPoolExecutor
+            with ThreadPoolExecutor(max_workers=8) as executor:
+                valid_flags = list(executor.map(check_repo_access, repos))
+
+            filtered_repos = [repo for repo, is_valid in zip(repos, valid_flags) if is_valid]
+
+            # If user provided organization filter in credentials, filter by it if matches exist
+            org_filter = (self.config.credentials.get("organization") or "").strip().lower()
+            if org_filter:
+                org_matched = [
+                    r for r in filtered_repos
+                    if (r.get("owner", {}).get("login", "")).lower() == org_filter
+                ]
+                if org_matched:
+                    filtered_repos = org_matched
+
             return [
                 {
                     "id": r["id"],
@@ -133,7 +181,7 @@ class GitHubConnector(BaseConnector):
                     "private": r.get("private", False),
                     "html_url": r.get("html_url", f"https://github.com/{r.get('full_name', r['name'])}")
                 }
-                for r in repos
+                for r in filtered_repos
             ]
         except Exception as e:
             if not self.token or "mock" in self.token.lower():

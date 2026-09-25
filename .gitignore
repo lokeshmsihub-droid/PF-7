@@ -36,11 +36,17 @@ htmlcov/
 
 # Databases & Local state
 *.db
+*.db-shm
+*.db-wal
 *.sqlite
 *.sqlite3
-backend/compliance.db
-backend/test.db
-backend/sql_app.db
+backend/compliance.db*
+backend/test.db*
+backend/sql_app.db*
+
+# Scans, cached repositories & runtime data
+backend/data/
+migration/
 
 # Environment variables & secrets
 .env

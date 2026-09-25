@@ -28,6 +28,7 @@ class ConnectionConfig(BaseModel):
     endpoint_url: Optional[str] = Field(None, description="Optional custom base URL for on-prem installations")
     rate_limit_concurrency: int = Field(5, description="Maximum concurrent requests to prevent rate limiting")
     retry_attempts: int = Field(3, description="Number of retries on network failures")
+    tenant_id: Optional[str] = Field(None, description="Tenant ID associated with this connection")
 
 class ConnectionStatus(BaseModel):
     """The current health status of a connector link."""
@@ -43,6 +44,7 @@ class SyncRequest(BaseModel):
     """Request payload triggering a data sync."""
     sync_run_id: str = Field(..., description="UUID for this sync execution")
     connector_id: str = Field(..., description="Target connection account ID")
+    tenant_id: Optional[str] = Field(None, description="Tenant ID associated with this sync request")
     sync_type: SyncType = Field(SyncType.INCREMENTAL, description="Type of sync")
     since: Optional[datetime] = Field(None, description="Cursor for incremental sync")
     parameters: Dict[str, Any] = Field(default_factory=dict, description="Additional query parameters")

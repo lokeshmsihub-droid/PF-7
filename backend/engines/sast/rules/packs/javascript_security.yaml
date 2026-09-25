@@ -1,0 +1,162 @@
+rules:
+  - id: javascript-eval-code-execution
+    message: "Use of 'eval()' executes string as JavaScript code. Never pass untrusted input to eval."
+    severity: CRITICAL
+    confidence: HIGH
+    category: "Code Execution"
+    remediation: "Avoid eval(). Use JSON.parse() or dedicated parser logic."
+    languages:
+      - javascript
+      - typescript
+    metadata:
+      cwe: "CWE-95"
+      owasp: "A03:2021-Injection"
+      category: "Code Execution"
+    pattern-either:
+      - pattern: "eval($X)"
+      - pattern: "window.eval($X)"
+      - pattern: "global.eval($X)"
+
+  - id: javascript-command-injection-child-process
+    message: "Invoking system commands with child_process.exec or execSync can lead to arbitrary command execution."
+    severity: CRITICAL
+    confidence: HIGH
+    category: "Command Injection"
+    remediation: "Use child_process.execFile() with arguments array, or avoid passing concatenated user input."
+    languages:
+      - javascript
+      - typescript
+    metadata:
+      cwe: "CWE-78"
+      owasp: "A03:2021-Injection"
+      category: "Command Injection"
+    pattern-either:
+      - pattern: "child_process.exec($CMD, ...)"
+      - pattern: "child_process.execSync($CMD, ...)"
+      - pattern: "cp.exec($CMD, ...)"
+      - pattern: "cp.execSync($CMD, ...)"
+      - pattern: "require('child_process').exec($CMD, ...)"
+      - pattern: "require('child_process').execSync($CMD, ...)"
+
+  - id: javascript-insecure-deserialization
+    message: "Use of node-serialize or serialize-javascript with unserialize() leads to Remote Code Execution."
+    severity: CRITICAL
+    confidence: HIGH
+    category: "Insecure Deserialization"
+    remediation: "Do not deserialize untrusted data with serialize.unserialize(). Use JSON.parse()."
+    languages:
+      - javascript
+      - typescript
+    metadata:
+      cwe: "CWE-502"
+      owasp: "A08:2021-Software and Data Integrity Failures"
+      category: "Insecure Deserialization"
+    pattern-either:
+      - pattern: "serialize.unserialize($DATA)"
+      - pattern: "unserialize($DATA)"
+
+  - id: javascript-weak-hash-md5
+    message: "Creating an MD5 or SHA1 hash for security-critical authentication or password storage is vulnerable to collisions."
+    severity: MEDIUM
+    confidence: HIGH
+    category: "Weak Cryptography"
+    remediation: "Use SHA-256 (crypto.createHash('sha256')) or Argon2/bcrypt for credential hashing."
+    languages:
+      - javascript
+      - typescript
+    metadata:
+      cwe: "CWE-327"
+      owasp: "A02:2021-Cryptographic Failures"
+      category: "Weak Cryptography"
+    pattern-either:
+      - pattern: "crypto.createHash('md5')"
+      - pattern: "crypto.createHash('sha1')"
+      - pattern: 'crypto.createHash("md5")'
+      - pattern: 'crypto.createHash("sha1")'
+
+  - id: javascript-cors-wildcard
+    message: "CORS header 'Access-Control-Allow-Origin' set to wildcard '*'. This allows any external origin to read sensitive response data."
+    severity: MEDIUM
+    confidence: HIGH
+    category: "Security Misconfiguration"
+    remediation: "Specify an explicit list of trusted origin domains instead of wildcard '*'."
+    languages:
+      - javascript
+      - typescript
+    metadata:
+      cwe: "CWE-942"
+      owasp: "A05:2021-Security Misconfiguration"
+      category: "Security Misconfiguration"
+    pattern-either:
+      - pattern: "res.header('Access-Control-Allow-Origin', '*')"
+      - pattern: 'res.header("Access-Control-Allow-Origin", "*")'
+      - pattern: "res.setHeader('Access-Control-Allow-Origin', '*')"
+      - pattern: 'res.setHeader("Access-Control-Allow-Origin", "*")'
+
+  - id: javascript-insecure-cookie-httponly-false
+    message: "Cookie explicitly configured with 'httpOnly: false', making it accessible to client-side scripts via document.cookie."
+    severity: HIGH
+    confidence: HIGH
+    category: "Insecure Cookie"
+    remediation: "Set httpOnly: true to prevent cross-site scripting (XSS) cookie theft."
+    languages:
+      - javascript
+      - typescript
+    metadata:
+      cwe: "CWE-1004"
+      owasp: "A05:2021-Security Misconfiguration"
+      category: "Insecure Cookie"
+    pattern-either:
+      - pattern: "res.cookie(..., { ..., httpOnly: false, ... })"
+
+  - id: javascript-insecure-cookie-secure-false
+    message: "Cookie explicitly configured with 'secure: false', allowing transmission over unencrypted HTTP connections."
+    severity: MEDIUM
+    confidence: HIGH
+    category: "Insecure Transport"
+    remediation: "Set secure: true to ensure cookies are only transmitted over HTTPS."
+    languages:
+      - javascript
+      - typescript
+    metadata:
+      cwe: "CWE-614"
+      owasp: "A05:2021-Security Misconfiguration"
+      category: "Insecure Transport"
+    pattern-either:
+      - pattern: "res.cookie(..., { ..., secure: false, ... })"
+
+  - id: javascript-insecure-random-token
+    message: "Math.random() is not cryptographically secure and should not be used for security tokens, passwords, or session IDs."
+    severity: MEDIUM
+    confidence: HIGH
+    category: "Insecure Randomness"
+    remediation: "Use crypto.randomBytes() or crypto.getRandomValues() for cryptographic operations."
+    languages:
+      - javascript
+      - typescript
+    metadata:
+      cwe: "CWE-338"
+      owasp: "A02:2021-Cryptographic Failures"
+      category: "Insecure Randomness"
+    pattern-either:
+      - pattern: "token = Math.random()"
+      - pattern: "secret = Math.random()"
+      - pattern: "key = Math.random()"
+      - pattern: "password = Math.random()"
+
+  - id: javascript-jwt-none-algorithm
+    message: "JWT configured with algorithm 'none', disabling cryptographic signature verification."
+    severity: CRITICAL
+    confidence: HIGH
+    category: "Broken Authentication"
+    remediation: "Specify secure algorithms such as HS256, RS256, or ES256."
+    languages:
+      - javascript
+      - typescript
+    metadata:
+      cwe: "CWE-327"
+      owasp: "A02:2021-Cryptographic Failures"
+      category: "Broken Authentication"
+    pattern-either:
+      - pattern: "jwt.verify(..., { ..., algorithms: ['none'], ... })"
+      - pattern: 'jwt.verify(..., { ..., algorithms: ["none"], ... })'

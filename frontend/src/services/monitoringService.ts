@@ -92,21 +92,26 @@ export const monitoringService = {
 
   async getMonitoringOverview(systemId?: string): Promise<MonitoringOverview> {
     try {
-      const targetId = systemId || 'sys-github-1788179572727';
-      const res = await api.get(`/systems/${targetId}/monitoring`);
+      const url = systemId ? `/systems/${systemId}/monitoring` : '/monitoring/overview';
+      const res = await api.get(url);
       const data = res.data;
       
       overviewStore = {
         ...overviewStore,
-        activeSystems: data.active_systems ?? (overviewStore.activeSystems || 3),
-        eventsProcessed: data.events_processed,
-        changesDetected: data.changes_detected,
-        reEvaluations: data.re_evaluations,
-        pendingTasks: data.pending_tasks,
+        activeSystems: data.active_systems ?? 2,
+        eventsProcessed: data.events_processed ?? 0,
+        changesDetected: data.changes_detected ?? 0,
+        reEvaluations: data.re_evaluations ?? 0,
+        pendingTasks: data.pending_tasks ?? 0,
+        complianceRate: data.compliance_rate,
+        passingControlsCount: data.passing_controls_count,
+        totalControlsCount: data.total_controls_count,
+        activeProviders: data.active_providers,
+        monitoredRepositoriesCount: data.monitored_repositories_count,
         webhookStatus: 'active',
         periodicSyncStatus: 'active',
-        lastSync: data.last_sync,
-        nextSync: data.next_sync
+        lastSync: data.last_sync || 'Recently',
+        nextSync: data.next_sync || 'Continuous (Webhook + 30s Heartbeat)'
       };
       
       if (data.activity_timeline && data.activity_timeline.length > 0) {
@@ -119,16 +124,31 @@ export const monitoringService = {
     }
   },
 
-  async getMonitoringActivity(systemId?: string): Promise<MonitoringEvent[]> {
+  async getMonitoringActivity(systemId?: string): Promise<any[]> {
     try {
-      const targetId = systemId || 'sys-github-1788179572727';
-      const res = await api.get(`/systems/${targetId}/monitoring`);
+      const url = systemId ? `/systems/${systemId}/monitoring` : '/monitoring/overview';
+      const res = await api.get(url);
+      if (res.data?.real_time_events && res.data.real_time_events.length > 0) {
+        return res.data.real_time_events;
+      }
       if (res.data?.activity_timeline) {
         eventsStore = res.data.activity_timeline;
       }
       return [...eventsStore];
     } catch (e) {
       return [...eventsStore];
+    }
+  },
+
+  async triggerMonitoringSweep(systemId?: string): Promise<any> {
+    try {
+      const url = systemId ? `/systems/${systemId}/monitoring/sweep` : '/monitoring/sweep';
+      const res = await api.post(url);
+      notifyListeners();
+      return res.data;
+    } catch (e) {
+      console.error('Error triggering monitoring sweep:', e);
+      throw e;
     }
   },
 

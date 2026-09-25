@@ -94,23 +94,25 @@ export const SystemTable: React.FC<SystemTableProps> = ({
             {repoCount}
           </span>
         </button>
-        <button
-          id="tab-ticketing-providers"
-          onClick={() => {
-            setActiveCategory('ticketing');
-            setCurrentPage(1);
-          }}
-          className={`px-3 py-1.5 rounded-md text-[13px] font-medium transition-all flex items-center gap-1.5 ${
-            activeCategory === 'ticketing'
-              ? 'bg-[#EEF2FF] text-[#5876D8] border border-[#C9D5FA]'
-              : 'text-[#666A73] hover:text-[#24262B] hover:bg-[#FAFAFB]'
-          }`}
-        >
-          <span>Ticketing providers</span>
-          <span className="text-[11px] px-1.5 py-0.2 rounded-full bg-white/70 border border-black/10">
-            {ticketingCount}
-          </span>
-        </button>
+        {ticketingCount > 0 && (
+          <button
+            id="tab-ticketing-providers"
+            onClick={() => {
+              setActiveCategory('ticketing');
+              setCurrentPage(1);
+            }}
+            className={`px-3 py-1.5 rounded-md text-[13px] font-medium transition-all flex items-center gap-1.5 ${
+              activeCategory === 'ticketing'
+                ? 'bg-[#EEF2FF] text-[#5876D8] border border-[#C9D5FA]'
+                : 'text-[#666A73] hover:text-[#24262B] hover:bg-[#FAFAFB]'
+            }`}
+          >
+            <span>Ticketing providers</span>
+            <span className="text-[11px] px-1.5 py-0.2 rounded-full bg-white/70 border border-black/10">
+              {ticketingCount}
+            </span>
+          </button>
+        )}
       </div>
 
       {/* Control Bar (View dropdown, Filter, Search, Refresh, Column settings) */}

@@ -1,0 +1,168 @@
+rules:
+  - id: python-command-injection-shell-true
+    message: "Found subprocess call with 'shell=True'. Untrusted input can lead to arbitrary command execution."
+    severity: CRITICAL
+    confidence: HIGH
+    category: "Command Injection"
+    remediation: "Replace with subprocess.run(..., shell=False) passing an argument list."
+    languages:
+      - python
+    metadata:
+      cwe: "CWE-78"
+      owasp: "A03:2021-Injection"
+      category: "Command Injection"
+    pattern-either:
+      - pattern: "subprocess.Popen(..., shell=True, ...)"
+      - pattern: "subprocess.run(..., shell=True, ...)"
+      - pattern: "subprocess.call(..., shell=True, ...)"
+      - pattern: "subprocess.check_call(..., shell=True, ...)"
+      - pattern: "subprocess.check_output(..., shell=True, ...)"
+    fix: "subprocess.run(..., shell=False, ...)"
+
+  - id: python-eval-code-execution
+    message: "Dynamic code execution via 'eval()' or 'exec()'. If arguments are user-controlled, this permits RCE."
+    severity: CRITICAL
+    confidence: HIGH
+    category: "Code Execution"
+    remediation: "Avoid dynamic code execution with eval/exec. Use safe parsing or dispatch dictionaries."
+    languages:
+      - python
+    metadata:
+      cwe: "CWE-95"
+      owasp: "A03:2021-Injection"
+      category: "Code Execution"
+    pattern-either:
+      - pattern: "eval($X, ...)"
+      - pattern: "exec($X, ...)"
+
+  - id: python-insecure-deserialization-pickle
+    message: "Deserializing untrusted data with 'pickle.loads' or 'pickle.load' can result in arbitrary code execution."
+    severity: HIGH
+    confidence: HIGH
+    category: "Insecure Deserialization"
+    remediation: "Use safe serialization formats like JSON instead of pickle."
+    languages:
+      - python
+    metadata:
+      cwe: "CWE-502"
+      owasp: "A08:2021-Software and Data Integrity Failures"
+      category: "Insecure Deserialization"
+    pattern-either:
+      - pattern: "pickle.loads($X)"
+      - pattern: "pickle.load($X)"
+      - pattern: "_pickle.loads($X)"
+
+  - id: python-insecure-yaml-load
+    message: "Use of unsafe 'yaml.load()' without SafeLoader allows arbitrary object instantiation."
+    severity: HIGH
+    confidence: HIGH
+    category: "Insecure Deserialization"
+    remediation: "Use yaml.safe_load() instead of yaml.load()."
+    languages:
+      - python
+    metadata:
+      cwe: "CWE-502"
+      owasp: "A08:2021-Software and Data Integrity Failures"
+      category: "Insecure Deserialization"
+    pattern: "yaml.load($X, ...)"
+    fix: "yaml.safe_load($X)"
+
+  - id: python-weak-cryptographic-hash-md5
+    message: "MD5 is a cryptographically broken hash function vulnerable to collision attacks."
+    severity: MEDIUM
+    confidence: HIGH
+    category: "Weak Cryptography"
+    remediation: "Replace MD5 with SHA-256 or another approved cryptographic hash."
+    languages:
+      - python
+    metadata:
+      cwe: "CWE-327"
+      owasp: "A02:2021-Cryptographic Failures"
+      category: "Weak Cryptography"
+    pattern-either:
+      - pattern: "hashlib.md5(...)"
+      - pattern: "hashlib.sha1(...)"
+    fix: "hashlib.sha256(...)"
+
+  - id: python-ssl-disabled-verify
+    message: "SSL certificate verification is explicitly disabled with 'verify=False', exposing HTTP traffic to MITM eavesdropping and tampering."
+    severity: HIGH
+    confidence: HIGH
+    category: "Insecure Transport"
+    remediation: "Remove verify=False or provide a valid CA trust bundle."
+    languages:
+      - python
+    metadata:
+      cwe: "CWE-295"
+      owasp: "A02:2021-Cryptographic Failures"
+      category: "Insecure Transport"
+    pattern-either:
+      - pattern: "requests.get(..., verify=False, ...)"
+      - pattern: "requests.post(..., verify=False, ...)"
+      - pattern: "requests.put(..., verify=False, ...)"
+      - pattern: "requests.delete(..., verify=False, ...)"
+      - pattern: "httpx.get(..., verify=False, ...)"
+      - pattern: "httpx.post(..., verify=False, ...)"
+      - pattern: "httpx.Client(..., verify=False, ...)"
+
+  - id: python-flask-debug-true
+    message: "Flask application launched with debug=True. Running debug mode in production enables the interactive PIN debugger and arbitrary code execution."
+    severity: HIGH
+    confidence: HIGH
+    category: "Security Misconfiguration"
+    remediation: "Disable debug mode: app.run(..., debug=False)."
+    languages:
+      - python
+    metadata:
+      cwe: "CWE-489"
+      owasp: "A05:2021-Security Misconfiguration"
+      category: "Security Misconfiguration"
+    pattern: "app.run(..., debug=True, ...)"
+    fix: "app.run(..., debug=False, ...)"
+
+  - id: python-insecure-tempfile-mktemp
+    message: "Use of 'tempfile.mktemp()' is insecure and vulnerable to symlink race conditions. Use 'tempfile.NamedTemporaryFile()' instead."
+    severity: HIGH
+    confidence: HIGH
+    category: "Insecure Temporary File"
+    remediation: "Replace tempfile.mktemp() with tempfile.NamedTemporaryFile() or tempfile.mkstemp()."
+    languages:
+      - python
+    metadata:
+      cwe: "CWE-377"
+      owasp: "A01:2021-Broken Access Control"
+      category: "Insecure Temporary File"
+    pattern: "tempfile.mktemp(...)"
+
+  - id: python-tarfile-extractall-traversal
+    message: "Extracting tar archives with 'tarfile.extractall()' without path validation allows arbitrary file overwrite via path traversal."
+    severity: HIGH
+    confidence: HIGH
+    category: "Path Traversal"
+    remediation: "Validate member paths before extraction or pass filter='data' on Python 3.12+."
+    languages:
+      - python
+    metadata:
+      cwe: "CWE-22"
+      owasp: "A01:2021-Broken Access Control"
+      category: "Path Traversal"
+    pattern: "tarfile.extractall(...)"
+
+  - id: python-bind-all-interfaces
+    message: "Binding server to all network interfaces ('0.0.0.0') exposes the service externally rather than restricting to localhost."
+    severity: MEDIUM
+    confidence: HIGH
+    category: "Security Misconfiguration"
+    remediation: "Bind to '127.0.0.1' for local access or use an authenticated reverse proxy."
+    languages:
+      - python
+    metadata:
+      cwe: "CWE-1188"
+      owasp: "A05:2021-Security Misconfiguration"
+      category: "Security Misconfiguration"
+    pattern-either:
+      - pattern: "app.run(..., host='0.0.0.0', ...)"
+      - pattern: 'app.run(..., host="0.0.0.0", ...)'
+      - pattern: "uvicorn.run(..., host='0.0.0.0', ...)"
+      - pattern: 'uvicorn.run(..., host="0.0.0.0", ...)'
+

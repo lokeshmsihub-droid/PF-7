@@ -1,0 +1,36 @@
+id: "SNK-SQL-RAW"
+name: "Raw Dynamic SQL Execution Sinks"
+weakness_ref: "CWE-89"
+vulnerability_class: "SQL_INJECTION"
+description: "Database drivers and ORM execution methods that accept unescaped raw SQL queries"
+languages:
+  - "javascript"
+  - "typescript"
+  - "python"
+libraries:
+  - "pg"
+  - "mysql2"
+  - "sequelize"
+  - "prisma"
+  - "sqlite3"
+  - "psycopg2"
+  - "sqlalchemy"
+signatures:
+  - pattern: "client.query($SQL, ...)"
+    vulnerable_arguments: [0]
+    target_library: "pg"
+  - pattern: "sequelize.query($SQL, ...)"
+    vulnerable_arguments: [0]
+    target_library: "sequelize"
+  - pattern: "prisma.$queryRawUnsafe($SQL, ...)"
+    vulnerable_arguments: [0]
+    target_library: "prisma"
+  - pattern: "db.run($SQL, ...)"
+    vulnerable_arguments: [0]
+    target_library: "sqlite3"
+  - pattern: "cursor.execute($SQL, ...)"
+    vulnerable_arguments: [0]
+    target_library: "psycopg2"
+  - pattern: "session.execute(text($SQL), ...)"
+    vulnerable_arguments: [0]
+    target_library: "sqlalchemy"

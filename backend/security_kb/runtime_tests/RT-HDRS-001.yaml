@@ -1,0 +1,43 @@
+id: RT-HDRS-001
+name: Missing Defensive Security Headers
+version: 1.0.0
+category: configuration
+weakness_ref: CWE-1321
+standards:
+  cwe: CWE-1321
+  owasp_api: API8:2023-Security-Misconfiguration
+  owasp_top10: A05:2021-Security-Misconfiguration
+  asvs_5_0: V14.4
+precondition:
+  authenticated_as: anonymous
+  token_type: none
+  required_route_type: any
+action:
+  method: GET
+  endpoint_pattern: /api/.*
+  headers: {}
+  params: {}
+  payload_type: none
+  payload: null
+expected:
+  status_codes:
+    - 200
+  required_headers:
+    - X-Content-Type-Options
+    - X-Frame-Options
+    - Content-Security-Policy
+  forbidden_headers:
+    - X-Powered-By
+    - Server
+  forbidden_body_patterns: []
+failure_evidence:
+  - missing_x_content_type_options
+  - missing_x_frame_options
+  - server_banner_leakage
+safety:
+  tier: READ_ONLY
+  non_destructive: true
+  rate_limit_per_second: 10
+remediation:
+  summary: Responses must include defensive security headers to mitigate clickjacking and MIME-sniffing.
+  recommended_fix: Configure Helmet or custom middleware to inject standard security headers and strip server banner headers.

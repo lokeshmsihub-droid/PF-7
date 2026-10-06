@@ -203,8 +203,12 @@ export const PRDetailsModal: React.FC<PRDetailsModalProps> = ({
                     <div className="font-semibold text-[#24262B]">CM-002: Automated CI/CD Status Verification</div>
                     <div className="text-[11px] text-[#8B8F98]">Verification of automated test execution on head commit.</div>
                   </div>
-                  <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-[#EAF7EF] text-[#3FA76C]">
-                    PASS
+                  <span className={`px-2 py-0.5 rounded text-[11px] font-semibold ${
+                    pr.ciStatus === 'FAIL'
+                      ? 'bg-[#FDEEEE] text-[#D96B6B]'
+                      : (pr.ciStatus === 'PASS' ? 'bg-[#EAF7EF] text-[#3FA76C]' : 'bg-[#FFF8E6] text-[#B8871B]')
+                  }`}>
+                    {pr.ciStatus || 'PASS'}
                   </span>
                 </div>
               </div>

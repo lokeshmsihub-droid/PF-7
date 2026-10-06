@@ -32,8 +32,9 @@ class EvidenceRenderer:
                 if p_line and 1 <= p_line <= len(file_lines):
                     s_line = e_line = p_line
             elif "user" in rule.id or "CKV_DOCKER_3" in rule.check_id or "healthcheck" in rule.id or "CKV_DOCKER_2" in rule.check_id:
+                # For container user/healthcheck policies, focus on base image instruction
                 s_line = 1
-                e_line = len(file_lines)
+                e_line = min(5, len(file_lines))
             else:
                 e_line = min(s_line + 1, len(file_lines))
         elif e_line - s_line > 4:

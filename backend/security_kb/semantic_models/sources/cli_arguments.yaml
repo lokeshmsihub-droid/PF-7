@@ -1,0 +1,21 @@
+id: "SRC-CLI-ARGS"
+name: "Command Line Arguments & Flags"
+category: "CLI_ARGUMENT"
+description: "Input provided via command line invocations, process arguments, or CLI parsing libraries"
+model_version: "1.0.0"
+status: "APPROVED"
+last_reviewed: "2026-09-25"
+languages:
+  - "javascript"
+  - "typescript"
+  - "python"
+signatures:
+  - pattern: "process.argv"
+    taint_label: "TAINT_CLI_ARGUMENT"
+    exact_node_types: ["MemberExpression"]
+  - pattern: "sys.argv"
+    taint_label: "TAINT_CLI_ARGUMENT"
+    exact_node_types: ["Attribute"]
+  - pattern: "parser.parse_args()"
+    taint_label: "TAINT_CLI_ARGUMENT"
+    exact_node_types: ["Call"]

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "enterprise_infra_server": {
+      "command": "mcp-server-infra",
+      "args": ["--port", "8080"]
+    }
+  }
+}

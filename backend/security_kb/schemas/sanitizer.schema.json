@@ -1,0 +1,64 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://security-platform.internal/schemas/sanitizer.schema.json",
+  "title": "TaintSanitizerDefinition",
+  "type": "object",
+  "required": ["id", "name", "neutralizes_vulnerabilities", "languages", "signatures"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^SAN-[A-Z0-9_-]+$" },
+    "name": { "type": "string" },
+    "neutralizes_vulnerabilities": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "SQL_INJECTION",
+          "COMMAND_INJECTION",
+          "SSRF",
+          "XSS",
+          "PATH_TRAVERSAL",
+          "DESERIALIZATION",
+          "PROTOTYPE_POLLUTION",
+          "CODE_EXECUTION",
+          "OPEN_REDIRECT",
+          "AUTHENTICATION",
+          "AUTHORIZATION"
+        ]
+      }
+    },
+    "description": { "type": "string" },
+    "model_version": { "type": "string" },
+    "status": { "type": "string", "enum": ["DRAFT", "APPROVED", "DEPRECATED", "RETIRED"] },
+    "last_reviewed": { "type": "string" },
+    "languages": { "type": "array", "items": { "type": "string" } },
+    "frameworks": { "type": "array", "items": { "type": "string" } },
+    "libraries": { "type": "array", "items": { "type": "string" } },
+    "signatures": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["pattern", "neutralizing_mechanism"],
+        "properties": {
+          "pattern": { "type": "string" },
+          "neutralizing_mechanism": {
+            "type": "string",
+            "enum": [
+              "PARAMETERIZED_BINDING",
+              "HTML_ENTITY_ENCODING",
+              "PATH_NORMALIZATION",
+              "TYPE_CASTING",
+              "ALLOWLIST_VALIDATION",
+              "SCHEME_VALIDATION",
+              "PRIVATE_IP_BLOCKING",
+              "ARRAY_INVOCATION_NO_SHELL",
+              "SESSION_GUARD",
+              "RBAC_CHECK",
+              "TENANT_CHECK",
+              "SAFE_DESERIALIZER"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

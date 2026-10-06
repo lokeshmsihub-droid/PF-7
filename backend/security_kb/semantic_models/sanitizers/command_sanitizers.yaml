@@ -1,0 +1,25 @@
+id: "SAN-CMD-SAFE"
+name: "OS Command Invocation Controls & Sanitizers"
+neutralizes_vulnerabilities:
+  - "COMMAND_INJECTION"
+description: "Neutralization controls for command execution: array-based invocation without shell interpreter and safe shell quoting"
+model_version: "1.0.0"
+status: "APPROVED"
+last_reviewed: "2026-09-25"
+languages:
+  - "javascript"
+  - "typescript"
+  - "python"
+libraries:
+  - "child_process"
+  - "subprocess"
+  - "shlex"
+signatures:
+  - pattern: "child_process.execFile($PATH, [$ARGS])"
+    neutralizing_mechanism: "ARRAY_INVOCATION_NO_SHELL"
+  - pattern: "child_process.spawn($PATH, [$ARGS], { shell: false })"
+    neutralizing_mechanism: "ARRAY_INVOCATION_NO_SHELL"
+  - pattern: "subprocess.run([$PATH, *$ARGS], shell=False)"
+    neutralizing_mechanism: "ARRAY_INVOCATION_NO_SHELL"
+  - pattern: "shlex.quote($ARG)"
+    neutralizing_mechanism: "ALLOWLIST_VALIDATION"

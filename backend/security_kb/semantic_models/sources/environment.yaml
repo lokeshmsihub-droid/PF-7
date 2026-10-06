@@ -1,0 +1,21 @@
+id: "SRC-ENV-VARS"
+name: "Process Environment Variables"
+category: "ENVIRONMENT"
+description: "Input read from execution environment variables susceptible to injection or configuration manipulation"
+model_version: "1.0.0"
+status: "APPROVED"
+last_reviewed: "2026-09-25"
+languages:
+  - "javascript"
+  - "typescript"
+  - "python"
+signatures:
+  - pattern: "process.env"
+    taint_label: "TAINT_ENVIRONMENT_VAR"
+    exact_node_types: ["MemberExpression"]
+  - pattern: "os.environ"
+    taint_label: "TAINT_ENVIRONMENT_VAR"
+    exact_node_types: ["Attribute"]
+  - pattern: "os.getenv($NAME)"
+    taint_label: "TAINT_ENVIRONMENT_VAR"
+    exact_node_types: ["Call"]

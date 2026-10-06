@@ -1,0 +1,61 @@
+framework_id: "FRAMEWORK-NEXTJS"
+name: "Next.js Fullstack React Application Framework"
+ecosystem: "javascript"
+version_compatibility: ">=13.4.0 <=15.x"
+model_version: "1.2.0"
+status: "APPROVED"
+last_reviewed: "2026-09-25"
+
+entry_points:
+  file_patterns:
+    - "app/**/page.tsx"
+    - "app/**/route.ts"
+    - "app/**/actions.ts"
+    - "middleware.ts"
+    - "pages/api/**/*.ts"
+  routing_conventions:
+    - "App Router Route Handlers: app/**/route.ts (GET, POST, PUT, DELETE, PATCH)"
+    - "Server Actions: async function with 'use server' file directive or function directive"
+    - "Middleware: middleware.ts intercepting request lifecycle"
+    - "Pages Router: pages/api/*.ts legacy handler(req, res)"
+    - "Server Components: app/**/page.tsx default server-rendered components"
+
+request_objects:
+  - "NextRequest (extends standard Web Request)"
+  - "request.json()"
+  - "request.nextUrl.searchParams"
+  - "cookies() from next/headers"
+  - "headers() from next/headers"
+
+response_objects:
+  - "NextResponse.json()"
+  - "NextResponse.redirect()"
+  - "NextResponse.rewrite()"
+
+security_boundaries:
+  client_server_separation: true
+  server_actions_marker: "'use server'"
+  public_env_prefix: "NEXT_PUBLIC_"
+  server_only_package: "import 'server-only'"
+
+authentication_guards:
+  - "await auth() from @/auth"
+  - "await getServerSession(authOptions)"
+  - "middleware.ts token verification via withAuth"
+
+authorization_guards:
+  - "session.user.role check before data mutation"
+  - "resource ownership verification (session.user.id === doc.userId)"
+
+implicit_sanitizers:
+  - "React JSX default children string interpolation (auto-escapes HTML entities)"
+
+dangerous_apis:
+  - api_name: "dangerouslySetInnerHTML"
+    risk_type: "XSS"
+  - api_name: "unprotected Server Action without session guard"
+    risk_type: "MISSING_AUTHORIZATION"
+  - api_name: "process.env secret prefixed with NEXT_PUBLIC_"
+    risk_type: "CREDENTIAL_EXPOSURE"
+  - api_name: "redirect(unvalidatedUrl)"
+    risk_type: "OPEN_REDIRECT"

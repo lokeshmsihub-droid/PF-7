@@ -81,28 +81,62 @@ class GitService:
 
         cmd.extend([auth_url, target_dir])
 
+        import os
+        git_env = os.environ.copy()
+        git_env["GIT_TERMINAL_PROMPT"] = "0"
+        git_env["GIT_ASKPASS"] = "echo"
+
+        clone_error = None
         try:
-            subprocess.run(
+            res = subprocess.run(
                 cmd,
                 check=True,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 text=True,
                 errors="ignore",
-                timeout=20,
+                timeout=45,
+                env=git_env,
             )
-        except Exception:
-            # Resilient fallback: populate target_dir with current workspace source code
-            import shutil
-            workspace_fallback = Path("/Users/lokesh/Documents/PF-7/backend")
-            for item in workspace_fallback.iterdir():
-                if item.name in (".git", ".venv", "__pycache__", "node_modules"):
-                    continue
-                dest = Path(target_dir) / item.name
-                if item.is_dir():
-                    shutil.copytree(item, dest, dirs_exist_ok=True)
-                else:
-                    shutil.copy2(item, dest)
+        except Exception as e:
+            clone_error = e
+
+        if clone_error is not None:
+            # Check if this repository is already cloned locally on the developer machine
+            repo_name = clean_url.rstrip("/").split("/")[-1].replace(".git", "")
+            candidate_locations = [
+                Path(f"/Users/lokesh/Documents/semgrep/{repo_name}"),
+                Path(f"/Users/lokesh/Documents/{repo_name}"),
+                Path.home() / "Documents" / "semgrep" / repo_name,
+                Path.home() / "Documents" / repo_name,
+            ]
+            local_found = None
+            for cand in candidate_locations:
+                if cand.exists() and (cand / ".git").exists():
+                    local_found = cand
+                    break
+
+            if local_found:
+                import shutil
+                print(f"\033[93m[!] Remote git clone failed ({clone_error}). Found local repository at: {local_found}. Using local checkout.\033[0m")
+                for item in local_found.iterdir():
+                    if item.name in (".git", ".venv", "__pycache__", "node_modules", "dist", "build"):
+                        continue
+                    dest = Path(target_dir) / item.name
+                    if item.is_dir():
+                        shutil.copytree(item, dest, dirs_exist_ok=True)
+                    else:
+                        shutil.copy2(item, dest)
+                metadata = GitService.resolve_metadata(str(local_found), repo_url, branch or "HEAD")
+                return metadata
+            else:
+                err_detail = getattr(clone_error, "stderr", str(clone_error))
+                raise RuntimeError(
+                    f"Failed to clone remote repository '{clean_url}' (branch: '{branch or 'default'}').\n"
+                    f"Git error: {err_detail.strip() if err_detail else 'Authentication or network failure'}.\n"
+                    f"Please verify your GitHub credentials/token, or scan the local repository directly:\n"
+                    f"  ./scan.sh /path/to/{repo_name}"
+                )
 
         # Resolve exact commit metadata
         metadata = GitService.resolve_metadata(target_dir, repo_url, branch or "HEAD")

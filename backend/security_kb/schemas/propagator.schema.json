@@ -1,0 +1,44 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://security-platform.internal/schemas/propagator.schema.json",
+  "title": "TaintPropagatorDefinition",
+  "type": "object",
+  "required": ["id", "name", "category", "languages", "propagation_rules"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^PROP-[A-Z0-9_-]+$" },
+    "name": { "type": "string" },
+    "category": {
+      "type": "string",
+      "enum": [
+        "ASSIGNMENT",
+        "FUNCTION_CALL",
+        "FUNCTION_RETURN",
+        "OBJECT_PROPERTY",
+        "ARRAY_ELEMENT",
+        "STRING_CONCATENATION",
+        "TEMPLATE_LITERAL",
+        "WRAPPER"
+      ]
+    },
+    "description": { "type": "string" },
+    "model_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "status": { "type": "string", "enum": ["DRAFT", "APPROVED", "DEPRECATED", "RETIRED"] },
+    "last_reviewed": { "type": "string" },
+    "languages": { "type": "array", "items": { "type": "string" } },
+    "propagation_rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["mechanism", "from_target", "to_target"],
+        "properties": {
+          "mechanism": { "type": "string" },
+          "from_target": { "type": "string" },
+          "to_target": { "type": "string" },
+          "ast_node_types": { "type": "array", "items": { "type": "string" } },
+          "preserves_taint": { "type": "boolean" },
+          "conditional_guard": { "type": "string" }
+        }
+      }
+    }
+  }
+}

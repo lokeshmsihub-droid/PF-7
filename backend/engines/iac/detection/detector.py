@@ -30,8 +30,10 @@ class IaCDetector:
             return IaCFileType.TERRAFORM
 
         # 2. Dockerfile
-        if name == "dockerfile" or name.startswith("dockerfile.") or suffix in {".dockerfile"}:
-            return IaCFileType.DOCKERFILE
+        NON_DOCKER_EXTS = {".pyc", ".pyo", ".pyd", ".py", ".js", ".ts", ".json", ".md", ".txt", ".html", ".sh", ".c", ".h", ".go", ".rs"}
+        if suffix not in NON_DOCKER_EXTS:
+            if name == "dockerfile" or suffix == ".dockerfile" or name.startswith("dockerfile."):
+                return IaCFileType.DOCKERFILE
 
         # 3. Helm Chart
         if name in {"chart.yaml", "chart.yml"}:

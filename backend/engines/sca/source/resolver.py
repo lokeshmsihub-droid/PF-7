@@ -39,9 +39,12 @@ class FileResolver:
             for f in files:
                 p = Path(root) / f
                 try:
+                    resolved = p.resolve()
+                    if not (resolved == self.root_path or str(resolved).startswith(str(self.root_path) + os.sep)):
+                        continue  # Symlink escape guard: skip files pointing outside root
                     rel = str(p.relative_to(self.root_path))
-                except ValueError:
-                    rel = f
+                except (ValueError, OSError):
+                    continue
                 self._all_files.append(p)
                 self._rel_paths[rel] = p
                 # Also index basename for convenience

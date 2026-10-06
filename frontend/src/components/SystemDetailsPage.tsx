@@ -33,6 +33,7 @@ import { JiraChangeDetailDrawer } from './JiraChangeDetailDrawer';
 import { RawEvidenceModal } from './RawEvidenceModal';
 import { ComplianceReportModal } from './ComplianceReportModal';
 import { integrationService } from '../services/integrationService';
+import { Pagination } from './Pagination';
 
 interface SystemDetailsPageProps {
   system: System;
@@ -62,7 +63,59 @@ export const SystemDetailsPage: React.FC<SystemDetailsPageProps> = ({
   onOpenViewFix,
   onBackToSystems,
 }) => {
-  const [activeTab, setActiveTab] = useState<DetailTab>('summary');
+  const [activeTab, setActiveTab] = useState<DetailTab>(() => {
+    const params = new URLSearchParams(window.location.search);
+    const tab = params.get('tab') as DetailTab | null;
+    const validTabs: DetailTab[] = [
+      'summary',
+      'repos-monitored',
+      'integration-branches',
+      'peer-reviews',
+      'cicd',
+      'change-tickets',
+      'approvals',
+      'traceability',
+      'monitoring',
+    ];
+    if (tab && validTabs.includes(tab)) return tab;
+    return 'summary';
+  });
+
+  const handleTabChange = (newTab: DetailTab) => {
+    setActiveTab(newTab);
+    const url = new URL(window.location.href);
+    url.searchParams.set('tab', newTab);
+    window.history.pushState({}, '', url.toString());
+  };
+
+  useEffect(() => {
+    const onPopState = () => {
+      const params = new URLSearchParams(window.location.search);
+      const tab = params.get('tab') as DetailTab | null;
+      if (tab) setActiveTab(tab);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  // Table Pagination States
+  const [controlsPage, setControlsPage] = useState(1);
+  const [controlsPageSize, setControlsPageSize] = useState(6);
+
+  const [prPage, setPrPage] = useState(1);
+  const [prPageSize, setPrPageSize] = useState(10);
+
+  const [pipelinePage, setPipelinePage] = useState(1);
+  const [pipelinePageSize, setPipelinePageSize] = useState(10);
+
+  const [reposPage, setReposPage] = useState(1);
+  const [reposPageSize, setReposPageSize] = useState(10);
+
+  const [jiraChangesPage, setJiraChangesPage] = useState(1);
+  const [jiraChangesPageSize, setJiraChangesPageSize] = useState(10);
+
+  const [jiraApprovalsPage, setJiraApprovalsPage] = useState(1);
+  const [jiraApprovalsPageSize, setJiraApprovalsPageSize] = useState(10);
 
   // Loaded data
   const [controls, setControls] = useState<Control[]>([]);
@@ -332,7 +385,7 @@ export const SystemDetailsPage: React.FC<SystemDetailsPageProps> = ({
         <div className="flex items-center space-x-1 border-t border-[#F0F1F3] mt-6 pt-3 overflow-x-auto">
           <button
             id="tab-summary"
-            onClick={() => setActiveTab('summary')}
+            onClick={() => handleTabChange('summary')}
             className={`px-3 py-1.5 rounded-md text-[13px] font-medium transition-all ${
               activeTab === 'summary'
                 ? 'bg-[#EEF2FF] text-[#5876D8] border border-[#C9D5FA]'
@@ -346,7 +399,7 @@ export const SystemDetailsPage: React.FC<SystemDetailsPageProps> = ({
             <>
               <button
                 id="tab-change-tickets"
-                onClick={() => setActiveTab('change-tickets')}
+                onClick={() => handleTabChange('change-tickets')}
                 className={`px-3 py-1.5 rounded-md text-[13px] font-medium transition-all ${
                   activeTab === 'change-tickets'
                     ? 'bg-[#EEF2FF] text-[#5876D8] border border-[#C9D5FA]'
@@ -357,7 +410,7 @@ export const SystemDetailsPage: React.FC<SystemDetailsPageProps> = ({
               </button>
               <button
                 id="tab-approvals"
-                onClick={() => setActiveTab('approvals')}
+                onClick={() => handleTabChange('approvals')}
                 className={`px-3 py-1.5 rounded-md text-[13px] font-medium transition-all ${
                   activeTab === 'approvals'
                     ? 'bg-[#EEF2FF] text-[#5876D8] border border-[#C9D5FA]'
@@ -368,7 +421,7 @@ export const SystemDetailsPage: React.FC<SystemDetailsPageProps> = ({
               </button>
               <button
                 id="tab-traceability"
-                onClick={() => setActiveTab('traceability')}
+                onClick={() => handleTabChange('traceability')}
                 className={`px-3 py-1.5 rounded-md text-[13px] font-medium transition-all ${
                   activeTab === 'traceability'
                     ? 'bg-[#EEF2FF] text-[#5876D8] border border-[#C9D5FA]'
@@ -382,7 +435,7 @@ export const SystemDetailsPage: React.FC<SystemDetailsPageProps> = ({
             <>
               <button
                 id="tab-repos-monitored"
-                onClick={() => setActiveTab('repos-monitored')}
+                onClick={() => handleTabChange('repos-monitored')}
                 className={`px-3 py-1.5 rounded-md text-[13px] font-medium transition-all ${
                   activeTab === 'repos-monitored'
                     ? 'bg-[#EEF2FF] text-[#5876D8] border border-[#C9D5FA]'
@@ -393,7 +446,7 @@ export const SystemDetailsPage: React.FC<SystemDetailsPageProps> = ({
               </button>
               <button
                 id="tab-integration-branches"
-                onClick={() => setActiveTab('integration-branches')}
+                onClick={() => handleTabChange('integration-branches')}
                 className={`px-3 py-1.5 rounded-md text-[13px] font-medium transition-all ${
                   activeTab === 'integration-branches'
                     ? 'bg-[#EEF2FF] text-[#5876D8] border border-[#C9D5FA]'
@@ -404,7 +457,7 @@ export const SystemDetailsPage: React.FC<SystemDetailsPageProps> = ({
               </button>
               <button
                 id="tab-peer-reviews"
-                onClick={() => setActiveTab('peer-reviews')}
+                onClick={() => handleTabChange('peer-reviews')}
                 className={`px-3 py-1.5 rounded-md text-[13px] font-medium transition-all ${
                   activeTab === 'peer-reviews'
                     ? 'bg-[#EEF2FF] text-[#5876D8] border border-[#C9D5FA]'
@@ -415,7 +468,7 @@ export const SystemDetailsPage: React.FC<SystemDetailsPageProps> = ({
               </button>
               <button
                 id="tab-cicd"
-                onClick={() => setActiveTab('cicd')}
+                onClick={() => handleTabChange('cicd')}
                 className={`px-3 py-1.5 rounded-md text-[13px] font-medium transition-all ${
                   activeTab === 'cicd'
                     ? 'bg-[#EEF2FF] text-[#5876D8] border border-[#C9D5FA]'
@@ -429,7 +482,7 @@ export const SystemDetailsPage: React.FC<SystemDetailsPageProps> = ({
 
           <button
             id="tab-monitoring"
-            onClick={() => setActiveTab('monitoring')}
+            onClick={() => handleTabChange('monitoring')}
             className={`px-3 py-1.5 rounded-md text-[13px] font-medium transition-all ${
               activeTab === 'monitoring'
                 ? 'bg-[#EEF2FF] text-[#5876D8] border border-[#C9D5FA]'
@@ -627,7 +680,7 @@ export const SystemDetailsPage: React.FC<SystemDetailsPageProps> = ({
               <div className="flex items-center space-x-1.5 text-[12px] bg-[#FAFAFB] p-1 border border-[#E8E9ED] rounded-lg">
                 <button
                   id="filter-all-controls"
-                  onClick={() => setControlFilter('all')}
+                  onClick={() => { setControlFilter('all'); setControlsPage(1); }}
                   className={`px-2.5 py-1 rounded-md transition-all ${
                     controlFilter === 'all'
                       ? 'bg-white text-[#5876D8] font-semibold shadow-2xs border border-[#C9D5FA]'
@@ -638,7 +691,7 @@ export const SystemDetailsPage: React.FC<SystemDetailsPageProps> = ({
                 </button>
                 <button
                   id="filter-failing-controls"
-                  onClick={() => setControlFilter('failing')}
+                  onClick={() => { setControlFilter('failing'); setControlsPage(1); }}
                   className={`px-2.5 py-1 rounded-md transition-all ${
                     controlFilter === 'failing'
                       ? 'bg-white text-[#D96B6B] font-semibold shadow-2xs border border-[#F9CACA]'
@@ -649,7 +702,7 @@ export const SystemDetailsPage: React.FC<SystemDetailsPageProps> = ({
                 </button>
                 <button
                   id="filter-passing-controls"
-                  onClick={() => setControlFilter('passing')}
+                  onClick={() => { setControlFilter('passing'); setControlsPage(1); }}
                   className={`px-2.5 py-1 rounded-md transition-all ${
                     controlFilter === 'passing'
                       ? 'bg-white text-[#3FA76C] font-semibold shadow-2xs border border-[#C6EBD4]'
@@ -662,7 +715,9 @@ export const SystemDetailsPage: React.FC<SystemDetailsPageProps> = ({
             </div>
 
             <div className="space-y-2.5">
-              {filteredControls.map((ctrl) => {
+              {filteredControls
+                .slice((controlsPage - 1) * controlsPageSize, controlsPage * controlsPageSize)
+                .map((ctrl) => {
                 const isPass = ctrl.status === 'PASS' && ctrl.pendingCount === 0;
                 const isFailing = ctrl.status === 'FAIL';
 
@@ -751,6 +806,15 @@ export const SystemDetailsPage: React.FC<SystemDetailsPageProps> = ({
                 );
               })}
             </div>
+            <Pagination
+              currentPage={controlsPage}
+              totalCount={filteredControls.length}
+              pageSize={controlsPageSize}
+              onPageChange={setControlsPage}
+              onPageSizeChange={setControlsPageSize}
+              pageSizeOptions={[5, 6, 10, 20]}
+              itemLabel="controls"
+            />
           </div>
         </div>
       )}
@@ -782,7 +846,7 @@ export const SystemDetailsPage: React.FC<SystemDetailsPageProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F0F1F3]">
-                {repositories.map((repo) => (
+                {repositories.slice((reposPage - 1) * reposPageSize, reposPage * reposPageSize).map((repo) => (
                   <tr 
                     key={repo.id} 
                     onClick={() => {
@@ -826,6 +890,15 @@ export const SystemDetailsPage: React.FC<SystemDetailsPageProps> = ({
                 ))}
               </tbody>
             </table>
+            <Pagination
+              currentPage={reposPage}
+              totalCount={repositories.length}
+              pageSize={reposPageSize}
+              onPageChange={setReposPage}
+              onPageSizeChange={setReposPageSize}
+              pageSizeOptions={[5, 10, 25, 50]}
+              itemLabel="repositories"
+            />
           </div>
         </div>
       )}
@@ -955,7 +1028,7 @@ export const SystemDetailsPage: React.FC<SystemDetailsPageProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F0F1F3]">
-                {pullRequests.map((pr) => (
+                {pullRequests.slice((prPage - 1) * prPageSize, prPage * prPageSize).map((pr) => (
                   <tr 
                     key={pr.id} 
                     onClick={() => {
@@ -983,6 +1056,7 @@ export const SystemDetailsPage: React.FC<SystemDetailsPageProps> = ({
                           Linked: {pr.linkedJiraIssue}
                         </span>
                       )}
+                    </td>
                     <td className="py-3 px-4 text-[#666A73] font-medium">
                       <button
                         type="button"
@@ -1007,6 +1081,7 @@ export const SystemDetailsPage: React.FC<SystemDetailsPageProps> = ({
                         <span>{pr.repoName}</span>
                       </button>
                     </td>
+                    <td className="py-3 px-4">
                       <div className="flex items-center gap-2">
                         {pr.authorAvatar ? (
                           <img
@@ -1039,7 +1114,7 @@ export const SystemDetailsPage: React.FC<SystemDetailsPageProps> = ({
                         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#EAF7EF] text-[#3FA76C]">
                           <CheckCircle2 className="w-3 h-3" /> Approved
                         </span>
-                      ) : pr.approvalStatus === 'Merged without review' ? (
+                      ) : (pr.approvalStatus === 'Merged without review' || pr.approvalStatus === 'Direct Merge (No Review)' || pr.approvalStatus?.toLowerCase().includes('direct')) ? (
                         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#FDEEEE] text-[#D96B6B]">
                           <AlertTriangle className="w-3 h-3" /> Direct Merge (No Review)
                         </span>
@@ -1056,6 +1131,15 @@ export const SystemDetailsPage: React.FC<SystemDetailsPageProps> = ({
                 ))}
               </tbody>
             </table>
+            <Pagination
+              currentPage={prPage}
+              totalCount={pullRequests.length}
+              pageSize={prPageSize}
+              onPageChange={setPrPage}
+              onPageSizeChange={setPrPageSize}
+              pageSizeOptions={[5, 10, 25, 50]}
+              itemLabel="pull requests"
+            />
           </div>
         </div>
       )}
@@ -1089,7 +1173,7 @@ export const SystemDetailsPage: React.FC<SystemDetailsPageProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F0F1F3]">
-                {pipelines.map((pipe) => (
+                {pipelines.slice((pipelinePage - 1) * pipelinePageSize, pipelinePage * pipelinePageSize).map((pipe) => (
                   <tr key={pipe.id} className="h-[56px] hover:bg-[#FAFAFB] transition-colors">
                     <td className="py-3 px-5 font-mono text-[12px] font-semibold text-[#5876D8]">
                       <a
@@ -1159,6 +1243,15 @@ export const SystemDetailsPage: React.FC<SystemDetailsPageProps> = ({
                 ))}
               </tbody>
             </table>
+            <Pagination
+              currentPage={pipelinePage}
+              totalCount={pipelines.length}
+              pageSize={pipelinePageSize}
+              onPageChange={setPipelinePage}
+              onPageSizeChange={setPipelinePageSize}
+              pageSizeOptions={[5, 10, 25, 50]}
+              itemLabel="pipelines"
+            />
           </div>
         </div>
       )}
@@ -1237,7 +1330,7 @@ export const SystemDetailsPage: React.FC<SystemDetailsPageProps> = ({
                       deployment: { status: 'SUCCESS' },
                       compliance_decision: 'PASS'
                     }
-                  ]).map((chg: any) => {
+                  ]).slice((jiraChangesPage - 1) * jiraChangesPageSize, jiraChangesPage * jiraChangesPageSize).map((chg: any) => {
                     const isPass = chg.compliance_decision === 'PASS';
                     const risk = (chg.risk || 'LOW').toUpperCase();
                     const riskColor =
@@ -1324,6 +1417,15 @@ export const SystemDetailsPage: React.FC<SystemDetailsPageProps> = ({
                 </tbody>
               </table>
             </div>
+            <Pagination
+              currentPage={jiraChangesPage}
+              totalCount={jiraChanges.length || 3}
+              pageSize={jiraChangesPageSize}
+              onPageChange={setJiraChangesPage}
+              onPageSizeChange={setJiraChangesPageSize}
+              pageSizeOptions={[5, 10, 25, 50]}
+              itemLabel="change requests"
+            />
           </div>
         </div>
       )}
@@ -1394,7 +1496,7 @@ export const SystemDetailsPage: React.FC<SystemDetailsPageProps> = ({
                     source_approval_id: '10003',
                     evidence_id: 'ev-auth-SAM1-7'
                   }
-                ]).map((appr: any) => (
+                ]).slice((jiraApprovalsPage - 1) * jiraApprovalsPageSize, jiraApprovalsPage * jiraApprovalsPageSize).map((appr: any) => (
                   <tr key={appr.id} className="hover:bg-[#FAFAFB] transition-colors">
                     <td className="py-3 px-4 font-mono font-bold text-[#5876D8]">
                       {appr.change_key}
@@ -1436,6 +1538,15 @@ export const SystemDetailsPage: React.FC<SystemDetailsPageProps> = ({
                 ))}
               </tbody>
             </table>
+            <Pagination
+              currentPage={jiraApprovalsPage}
+              totalCount={jiraApprovals.length || 3}
+              pageSize={jiraApprovalsPageSize}
+              onPageChange={setJiraApprovalsPage}
+              onPageSizeChange={setJiraApprovalsPageSize}
+              pageSizeOptions={[5, 10, 25, 50]}
+              itemLabel="approvals"
+            />
           </div>
         </div>
       )}

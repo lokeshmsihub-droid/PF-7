@@ -312,7 +312,9 @@ export const RepoDetailsModal: React.FC<RepoDetailsModalProps> = ({
                         <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
                           pr.approvalStatus === 'Approved' 
                             ? 'bg-[#EAF7EF] text-[#3FA76C]' 
-                            : 'bg-[#FFF7E6] text-[#C99532]'
+                            : (pr.approvalStatus === 'Merged without review' || pr.approvalStatus === 'Direct Merge (No Review)' || pr.approvalStatus?.toLowerCase().includes('direct'))
+                              ? 'bg-[#FDEEEE] text-[#D96B6B]'
+                              : 'bg-[#FFF7E6] text-[#C99532]'
                         }`}>
                           {pr.approvalStatus}
                         </span>

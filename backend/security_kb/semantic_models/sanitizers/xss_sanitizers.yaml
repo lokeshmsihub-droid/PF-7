@@ -1,0 +1,19 @@
+id: "SAN-XSS-HTML"
+name: "HTML Entity Encoding & DOMPurify Sanitizer"
+neutralizes_vulnerabilities:
+  - "XSS"
+description: "Contextual encoding and DOM tree cleansing libraries that neutralize executable HTML tags and attributes"
+languages:
+  - "javascript"
+  - "typescript"
+libraries:
+  - "dompurify"
+  - "sanitize-html"
+  - "escape-html"
+signatures:
+  - pattern: "DOMPurify.sanitize($INPUT)"
+    neutralizing_mechanism: "HTML_ENTITY_ENCODING"
+  - pattern: "sanitizeHtml($INPUT, ...)"
+    neutralizing_mechanism: "HTML_ENTITY_ENCODING"
+  - pattern: "escapeHtml($INPUT)"
+    neutralizing_mechanism: "HTML_ENTITY_ENCODING"

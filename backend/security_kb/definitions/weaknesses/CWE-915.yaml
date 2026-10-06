@@ -1,0 +1,33 @@
+# Universal Weakness Definition: Mass Assignment
+# Language-agnostic security vulnerability concept
+
+weakness_id: "CWE-915"
+name: "Improperly Controlled Modification of Dynamically-Determined Object Attributes ('Mass Assignment')"
+category: "AUTHORIZATION"
+abstraction: "Base"
+
+executive_summary: |
+  Mass assignment occurs when an application automatically binds user-supplied HTTP request parameters
+  directly into backend data models, ORM records, or internal state objects without filtering allowed fields.
+  An attacker can append unauthorized fields (e.g., 'isAdmin: true', 'role: superuser', 'balance: 999999')
+  into the request payload to overwrite privileged record fields.
+
+standards_mapping:
+  cwe: "CWE-915"
+  owasp_top10_2025: "A01:2025-Broken Access Control"
+  owasp_top10_2021: "A01:2021-Broken Access Control"
+  owasp_asvs_5: "V5.1.4"
+  owasp_wstg_4: "WSTG-BUSL-09"
+  owasp_api_2023: "API3:2023-Broken Object Property Level Authorization"
+  nist_ssdf_1_1: "PW.1.1"
+
+theoretical_attack_vectors:
+  - "Privilege Escalation: POST /api/users/profile with body {\"role\": \"ADMIN\"}"
+  - "Account Takeover: Overwriting password_reset_token or email_verified flags"
+  - "Financial Tampering: Modifying account credit or discount percentages directly during checkout"
+
+neutralizing_principles:
+  primary: "Explicit Data Transfer Objects (DTOs) with strict schema validation (e.g., Zod, Pydantic, class-validator)"
+  secondary: "Strict allowlisting of updatable fields in ORM queries (e.g. prisma.user.update({ select, data }))"
+  tertiary: "Immutable primary and security-critical model keys"
+  prohibited: "Passing raw req.body directly to ORM update/create functions: User.update(req.body)"

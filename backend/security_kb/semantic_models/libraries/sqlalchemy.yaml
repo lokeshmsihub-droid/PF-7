@@ -1,0 +1,20 @@
+library_id: "LIB-SQLALCHEMY"
+name: "SQLAlchemy ORM & Core"
+ecosystem: "python"
+version_compatibility: ">=1.4.0 <=2.x"
+model_version: "1.0.0"
+status: "APPROVED"
+last_reviewed: "2026-09-25"
+description: "The Database Toolkit for Python"
+
+semantic_mappings:
+  - method: "session.execute(text(raw_sql))"
+    semantic_role: "SINK"
+    mapped_id: "SNK-SQL-RAW"
+    vulnerable_args: [0]
+    safe_alternatives: ["session.execute(text('SELECT ... WHERE id = :id'), {'id': id})"]
+
+  - method: "select(Model).where(...)"
+    semantic_role: "SANITIZER"
+    mapped_id: "SAN-SQL-PARAM"
+    notes: "SQLAlchemy 2.0 select construct parameterizes expressions natively"

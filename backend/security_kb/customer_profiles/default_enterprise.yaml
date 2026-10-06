@@ -1,0 +1,41 @@
+# Default Enterprise Customer Security Profile
+# Governs severity thresholds, CI/CD policy gating, and SLA requirements.
+
+profile_id: "ENTERPRISE-DEFAULT-POLICY"
+organization_name: "SNS Square Enterprise SSDLC"
+effective_date: "2026-09-25"
+
+compliance_targets:
+  - "SOC2_TYPE_II"
+  - "ISO_27001"
+  - "NIST_SSDF"
+  - "OWASP_ASVS_L2"
+
+gating_policy:
+  blocking_severities:
+    - "CRITICAL"
+    - "HIGH"
+  zero_tolerance_classes:
+    - "SQL_INJECTION"
+    - "COMMAND_INJECTION"
+    - "ACTIVE_SECRET_LEAK"
+    - "UNAUTHORIZED_SERVER_ACTION"
+  max_risk_score: 25.0
+
+remediation_slas_hours:
+  CRITICAL: 24
+  HIGH: 48
+  MEDIUM: 336   # 14 days
+  LOW: 720      # 30 days
+
+rule_pack_overrides:
+  enabled_packs:
+    - "application_core"
+    - "api_security"
+    - "frameworks_modern_web"
+    - "dependency_sca"
+    - "secrets_entropy"
+    - "infrastructure_iac"
+  disabled_rules: []
+
+accepted_risks: []

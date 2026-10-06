@@ -1,0 +1,52 @@
+framework_id: "FRAMEWORK-FASTAPI"
+name: "FastAPI High Performance Web Framework"
+ecosystem: "python"
+version_compatibility: ">=0.95.0 <=0.115.x"
+model_version: "1.2.0"
+status: "APPROVED"
+last_reviewed: "2026-09-25"
+
+entry_points:
+  file_patterns:
+    - "main.py"
+    - "api/**/*.py"
+    - "routers/**/*.py"
+  routing_conventions:
+    - "@app.get('/path')"
+    - "@app.post('/path')"
+    - "@app.put('/path')"
+    - "@app.delete('/path')"
+    - "@router.get('/path')"
+
+request_objects:
+  - "Request"
+  - "Query(...)"
+  - "Path(...)"
+  - "Body(...)"
+  - "Header(...)"
+  - "Cookie(...)"
+
+response_objects:
+  - "JSONResponse"
+  - "Response"
+  - "RedirectResponse"
+
+security_boundaries:
+  client_server_separation: false
+  server_actions_marker: "N/A"
+  public_env_prefix: "N/A"
+
+dependency_injection_security:
+  - "Depends(get_current_user): Enforces authentication token extraction & validation"
+  - "Security(OAuth2PasswordBearer(...), scopes=[...]): Scoped RBAC validation"
+
+implicit_sanitizers:
+  - "Pydantic BaseModel request schema parsing & strict type coercion"
+
+dangerous_apis:
+  - api_name: "CORSMiddleware with allow_origins=['*'] and allow_credentials=True"
+    risk_type: "PERMISSIVE_CORS"
+  - api_name: "unprotected APIRouter without Depends(get_current_user)"
+    risk_type: "MISSING_AUTHORIZATION"
+  - api_name: "RedirectResponse(url=unvalidated_url)"
+    risk_type: "OPEN_REDIRECT"

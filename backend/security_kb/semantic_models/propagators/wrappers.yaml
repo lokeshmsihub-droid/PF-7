@@ -1,0 +1,27 @@
+id: "PROP-WRAPPERS"
+name: "Utility Wrapper & Type Coercion Propagator"
+category: "WRAPPER"
+description: "Propagates taint across common utility wrappers like String(), toString(), encodeURIComponent(), trim(), toLowerCase()"
+model_version: "1.0.0"
+status: "APPROVED"
+last_reviewed: "2026-09-25"
+languages:
+  - "javascript"
+  - "typescript"
+  - "python"
+propagation_rules:
+  - mechanism: "StringConversionWrapper"
+    from_target: "arguments[0]"
+    to_target: "CallExpression"
+    ast_node_types: ["CallExpression"]
+    preserves_taint: true
+  - mechanism: "TrimAndCaseTransformation"
+    from_target: "callee.object"
+    to_target: "CallExpression"
+    ast_node_types: ["CallExpression"]
+    preserves_taint: true
+  - mechanism: "UriEncodingNonSanitizing"
+    from_target: "arguments[0]"
+    to_target: "CallExpression"
+    ast_node_types: ["CallExpression"]
+    preserves_taint: true

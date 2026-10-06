@@ -29,6 +29,8 @@ from .rules.registry import SASTRuleRegistry
 from .rules.schema import SASTRule
 from .semantic.analyzer import SemanticAnalyzer
 from .structural.analyzer import StructuralAnalyzer
+from .evidence.evidence_graph import EvidenceGraphBuilder
+from .semantic.interprocedural_engine import InterproceduralAnalysisEngine
 from .targeting.discovery import TargetDiscovery, TargetFile
 
 
@@ -140,6 +142,41 @@ class NativeSASTEngine(NativeSecurityEngine):
             )
 
             result.raw_findings.extend(file_findings)
+
+        # --- E. Native Inter-Procedural Taint & Security Knowledge Engine ---
+        try:
+            inter_engine = InterproceduralAnalysisEngine(workspace_root=base_path)
+            target_paths = [Path(t.absolute_path) for t in targets]
+            kb_findings = inter_engine.analyze_workspace(target_paths)
+            for fnd in kb_findings:
+                graph = EvidenceGraphBuilder.build(fnd)
+                raw_dict = {
+                    "rule_id": fnd.rule_id,
+                    "title": fnd.rule_name,
+                    "description": fnd.remediation_guidance,
+                    "severity": fnd.severity,
+                    "confidence": fnd.confidence,
+                    "file_path": fnd.file_path,
+                    "line_number": fnd.start_line,
+                    "end_line_number": fnd.end_line,
+                    "start_column": fnd.start_col,
+                    "end_column": fnd.end_col,
+                    "matched_code": fnd.snippet,
+                    "source_snippet": fnd.snippet,
+                    "snippet": fnd.snippet,
+                    "cwe": fnd.cwe,
+                    "owasp": fnd.owasp,
+                    "category": fnd.category,
+                    "remediation": fnd.remediation_guidance,
+                    "fingerprint": fnd.fingerprint,
+                    "language": "javascript" if any(fnd.file_path.endswith(ext) for ext in [".js", ".ts", ".jsx", ".tsx"]) else "python",
+                    "evidence_graph": graph.to_dict(),
+                    "taint_path": graph.to_ascii_tree(),
+                    "status": fnd.status,
+                }
+                result.raw_findings.append(raw_dict)
+        except Exception as e:
+            result.errors.append(f"Interprocedural analysis error: {e}")
 
         result.mark_completed("SUCCESS")
         return result

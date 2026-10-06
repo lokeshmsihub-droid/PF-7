@@ -210,17 +210,39 @@ class NativeSecretEngine(NativeSecurityEngine):
                         )):
                             continue
 
-                        # Filter out AI/LLM model identifiers (e.g. llama-3.3-70b-versatile, gpt-4o, claude-3-5-sonnet)
+                        # Filter out AI/LLM model identifiers, placeholders, and metric slugs
                         if PlaceholderDetector.is_model_identifier(clean_secret):
                             continue
+                        if PlaceholderDetector.is_placeholder(clean_secret):
+                            continue
+                        if PlaceholderDetector.is_metric_identifier(clean_secret):
+                            continue
+                        if PlaceholderDetector.is_sequential_or_repeated_pattern(clean_secret):
+                            continue
+
+                        # Filter out UI placeholders and documentation example lines
+                        line_low = line.lower()
+                        if "placeholder=" in line_low or "placeholder =" in line_low:
+                            continue
+                        if "examples:" in line_low or "example:" in line_low:
+                            continue
+
+                        # Filter out object/struct field dereferencing (e.g. s.observabilityV8Lifecycle)
+                        if clean_secret.startswith(("s.", "res.", "req.", "ctx.", "e.", "err.", "c.", "p.", "v.", "m.")):
+                            if not is_quoted or re.search(r"[a-z][A-Z]", clean_secret):
+                                continue
 
                         # Context and test mock placeholder suppression
                         context_type, _ = SecretContextClassifier.classify(frag.file_path)
                         if context_type == "TEST_FIXTURE":
-                            # Suppress obvious test fixture placeholders like valid-key-123
+                            # Suppress assertions, test mocks, test fixtures
+                            if any(tok in line_low for tok in ("expect(", "assert", "assertin", "assertequals", "tocontain", "setenv", "writefile")):
+                                continue
                             if any(tok in clean_secret.lower() for tok in (
-                                "valid-key", "valid_key", "test-key", "test_key", "mock-key", "fake-key",
-                                "sample-key", "dummy", "fake", "placeholder"
+                                "test", "mock", "dummy", "fake", "placeholder", "sample",
+                                "valid-key", "valid_key", "test-key", "test_key", "mock-key",
+                                "example", "1234567890", "sk-test", "sk-proj-abc", "sk-live-abc",
+                                "legacy-secret", "marker_secret", "persist-", "dd-secret-"
                             )):
                                 continue
 
@@ -282,11 +304,17 @@ class NativeSecretEngine(NativeSecurityEngine):
         for raw in raw_result.raw_findings:
             secret_val = raw["secret"]
             entropy = float(raw.get("entropy") or 0.0)
-            redacted = secret_val[:3] + "..." + secret_val[-3:] if len(secret_val) > 8 else "***"
 
             # Stage 12: Context & Placeholder Analysis
             is_placeholder = PlaceholderDetector.is_placeholder(secret_val)
+            if is_placeholder:
+                continue
+
             context_type, ctx_tags = SecretContextClassifier.classify(raw["file_path"])
+            if context_type == "TEST_FIXTURE":
+                continue
+
+            redacted = secret_val[:3] + "..." + secret_val[-3:] if len(secret_val) > 8 else "***"
 
             # Stage 13: Multi-Signal Confidence Scoring
             sev, conf = ConfidenceScorer.evaluate(

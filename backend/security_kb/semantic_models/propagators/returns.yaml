@@ -1,0 +1,22 @@
+id: "PROP-RETURNS"
+name: "Function Return Value Propagator"
+category: "FUNCTION_RETURN"
+description: "Propagates taint from return statement expressions to the call site receiving variable"
+model_version: "1.0.0"
+status: "APPROVED"
+last_reviewed: "2026-09-25"
+languages:
+  - "javascript"
+  - "typescript"
+  - "python"
+propagation_rules:
+  - mechanism: "ReturnStatementToCaller"
+    from_target: "argument"
+    to_target: "CallExpressionResult"
+    ast_node_types: ["ReturnStatement", "Return"]
+    preserves_taint: true
+  - mechanism: "AsyncPromiseResolution"
+    from_target: "PromiseResolveArgument"
+    to_target: "AwaitExpressionResult"
+    ast_node_types: ["AwaitExpression"]
+    preserves_taint: true

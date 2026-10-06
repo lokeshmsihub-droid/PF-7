@@ -1,0 +1,21 @@
+id: "SRC-FILE-IN"
+name: "Filesystem & Uploaded File Content Inputs"
+category: "FILE_INPUT"
+description: "Data ingested from filesystem files, uploaded multipart streams, or temporary storage"
+model_version: "1.0.0"
+status: "APPROVED"
+last_reviewed: "2026-09-25"
+languages:
+  - "javascript"
+  - "typescript"
+  - "python"
+signatures:
+  - pattern: "fs.readFile($PATH, ...)"
+    taint_label: "TAINT_FILE_CONTENT"
+    exact_node_types: ["CallExpression"]
+  - pattern: "req.file.buffer"
+    taint_label: "TAINT_UPLOADED_FILE"
+    exact_node_types: ["MemberExpression"]
+  - pattern: "open($PATH).read()"
+    taint_label: "TAINT_FILE_CONTENT"
+    exact_node_types: ["Call"]

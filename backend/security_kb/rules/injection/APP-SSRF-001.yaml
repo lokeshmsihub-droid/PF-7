@@ -1,0 +1,87 @@
+id: "APP-SSRF-001"
+name: "Untrusted URL Passed to Outbound HTTP Request"
+version: "1.0.0"
+status: "RELEASED"
+weakness_ref: "CWE-918"
+
+standards:
+  cwe: "CWE-918"
+  owasp_top10:
+    version: "2025"
+    category: "A05:2025-Injection"
+    name: "Injection"
+  legacy_owasp_mappings:
+    - version: "2021"
+      category: "A10:2021-Server-Side Request Forgery"
+      name: "Server-Side Request Forgery"
+  owasp_asvs: "V5.3.8"
+  owasp_wstg:
+    - "WSTG-INPV-19"
+  owasp_api_security: "API7:2023-SSRF"
+  nist_ssdf: "PW.5.1"
+
+provenance:
+  source_tier: "Tier 1 - Primary Authoritative"
+  source_reference: "OWASP ASVS 5.0 Chapter 5 / MITRE CWE-918"
+  rule_owner: "Security Architecture Team"
+  created_date: "2026-09-25"
+  last_reviewed_date: "2026-09-25"
+  reviewer: "Principal Security Architect"
+
+applicability:
+  languages:
+    - "javascript"
+    - "typescript"
+  frameworks:
+    - "express"
+    - "nextjs"
+  environments:
+    - "production"
+    - "staging"
+  asset_types:
+    - "web_application"
+    - "api"
+
+semantics:
+  source_types:
+    - "SRC-HTTP-JS"
+  sink_types:
+    - "SNK-SSRF-REQ"
+
+detection:
+  taint_mode: true
+  pattern: "fetch($URL) | axios.get($URL) | axios.post($URL)"
+  formula: "TAINT_FLOW(from=SRC-HTTP-JS, to=SNK-SSRF-REQ)"
+
+severity: "HIGH"
+gate_impact: "BLOCKING"
+confidence_basis: "EVIDENCE_DERIVED"
+supported_finding_states:
+  - "CONFIRMED"
+  - "POTENTIAL"
+  - "UNKNOWN"
+evidence_required:
+  - "source_location"
+  - "sink_location"
+  - "dataflow_path"
+
+validation:
+  positive_fixture_required: true
+  negative_fixture_required: true
+  fixtures_directory: "fixtures/rules/APP-SSRF-001"
+
+remediation:
+  guidance: "Enforce strict domain allowlisting and validate that the resolved IP address is not internal or link-local (RFC 1918, RFC 3927, 169.254.169.254)."
+  vulnerable_example: |
+    // Vulnerable: Direct outbound fetch of client-supplied URL
+    const target = req.query.url;
+    const response = await fetch(target);
+  safe_example: |
+    // Safe: Explicit allowlist validation
+    const target = req.query.url;
+    const urlObj = new URL(target);
+    if (!['api.partner.com', 'cdn.partner.com'].includes(urlObj.hostname)) {
+      throw new Error('Disallowed target host');
+    }
+    const response = await fetch(urlObj.toString());
+  automated_fix_supported: false

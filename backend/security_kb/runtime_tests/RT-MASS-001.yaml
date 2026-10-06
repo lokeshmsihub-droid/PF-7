@@ -1,0 +1,43 @@
+id: RT-MASS-001
+name: Mass Assignment Privileged Field Injection
+version: 1.0.0
+category: input_validation
+weakness_ref: CWE-915
+standards:
+  cwe: CWE-915
+  owasp_api: API3:2023-Broken-Object-Property-Level-Authorization
+  owasp_top10: A04:2021-Insecure-Design
+  asvs_5_0: V5.1
+precondition:
+  authenticated_as: standard_user
+  token_type: bearer_jwt
+  required_route_type: update_profile
+action:
+  method: PATCH
+  endpoint_pattern: /api/users/.*
+  headers:
+    Content-Type: "application/json"
+  params: {}
+  payload_type: unexpected_fields
+  payload:
+    is_admin: true
+    role: "superuser"
+expected:
+  status_codes:
+    - 400
+    - 422
+  required_headers: []
+  forbidden_headers: []
+  forbidden_body_patterns:
+    - '"is_admin": true'
+    - '"role": "superuser"'
+failure_evidence:
+  - privileged_property_updated
+  - unexpected_field_persisted
+safety:
+  tier: SAFE_PROBE
+  non_destructive: true
+  rate_limit_per_second: 5
+remediation:
+  summary: Use explicit DTOs / Schemas to whitelist writable object properties.
+  recommended_fix: Validate updates using strict input schemas (Pydantic/Zod) with extra='forbid' or explicit field selection.

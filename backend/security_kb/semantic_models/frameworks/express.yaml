@@ -1,0 +1,58 @@
+framework_id: "FRAMEWORK-EXPRESS"
+name: "Express.js Fast, Unopinionated Web Framework"
+ecosystem: "javascript"
+version_compatibility: ">=4.17.0 <=5.x"
+model_version: "1.2.0"
+status: "APPROVED"
+last_reviewed: "2026-09-25"
+
+entry_points:
+  file_patterns:
+    - "routes/**/*.js"
+    - "routes/**/*.ts"
+    - "controllers/**/*.js"
+    - "controllers/**/*.ts"
+    - "app.js"
+    - "server.js"
+  routing_conventions:
+    - "app.use('/path', router)"
+    - "router.get('/path', handler)"
+    - "router.post('/path', handler)"
+    - "router.put('/path', handler)"
+    - "router.delete('/path', handler)"
+
+request_objects:
+  - "req.body (parsed via express.json() or bodyParser)"
+  - "req.query (URL query parameters)"
+  - "req.params (Named route parameters)"
+  - "req.headers (HTTP request headers)"
+  - "req.cookies (Parsed via cookie-parser)"
+
+response_objects:
+  - "res.json()"
+  - "res.send()"
+  - "res.redirect()"
+  - "res.render()"
+
+security_boundaries:
+  client_server_separation: false
+  server_actions_marker: "N/A"
+  public_env_prefix: "N/A"
+
+middleware_pipeline:
+  - "Authentication middleware: req.user assignment before route execution"
+  - "Authorization guard: verifyRole(['ADMIN']) in handler chain"
+  - "CORS middleware: cors({ origin: allowedOrigins })"
+  - "Helmet security headers: helmet()"
+
+implicit_sanitizers: []
+
+dangerous_apis:
+  - api_name: "res.send($UNESCAPED_HTML)"
+    risk_type: "XSS"
+  - api_name: "app.use(cors({ origin: '*' }))"
+    risk_type: "PERMISSIVE_CORS"
+  - api_name: "res.redirect($UNVALIDATED_URL)"
+    risk_type: "OPEN_REDIRECT"
+  - api_name: "missing authentication middleware on router.use()"
+    risk_type: "MISSING_AUTHORIZATION"

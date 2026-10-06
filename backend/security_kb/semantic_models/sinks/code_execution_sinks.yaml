@@ -1,0 +1,25 @@
+id: "SNK-CODE-EXEC"
+name: "Dynamic Code & Script Evaluation Sinks"
+weakness_ref: "CWE-78"
+vulnerability_class: "CODE_EXECUTION"
+description: "In-memory dynamic JavaScript and Python evaluation sinks capable of executing arbitrary code"
+model_version: "1.0.0"
+status: "APPROVED"
+last_reviewed: "2026-09-25"
+languages:
+  - "javascript"
+  - "typescript"
+  - "python"
+signatures:
+  - pattern: "eval($CODE)"
+    vulnerable_arguments: [0]
+    target_library: "global"
+  - pattern: "new Function($ARGS, $CODE)"
+    vulnerable_arguments: [0, 1]
+    target_library: "global"
+  - pattern: "vm.runInContext($CODE, ...)"
+    vulnerable_arguments: [0]
+    target_library: "vm"
+  - pattern: "exec($CODE)"
+    vulnerable_arguments: [0]
+    target_library: "builtins"

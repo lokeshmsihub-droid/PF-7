@@ -1,0 +1,26 @@
+id: "SNK-DESER-UNSAFE"
+name: "Unsafe Insecure Deserialization Sinks"
+weakness_ref: "CWE-502"
+vulnerability_class: "DESERIALIZATION"
+description: "Object deserialization and byte stream parsing methods executing dynamic gadget chains"
+model_version: "1.0.0"
+status: "APPROVED"
+last_reviewed: "2026-09-25"
+languages:
+  - "javascript"
+  - "typescript"
+  - "python"
+libraries:
+  - "pickle"
+  - "yaml"
+  - "node-serialize"
+signatures:
+  - pattern: "pickle.loads($PAYLOAD)"
+    vulnerable_arguments: [0]
+    target_library: "pickle"
+  - pattern: "yaml.load($PAYLOAD, Loader=yaml.Loader)"
+    vulnerable_arguments: [0]
+    target_library: "yaml"
+  - pattern: "serialize.unserialize($PAYLOAD)"
+    vulnerable_arguments: [0]
+    target_library: "node-serialize"

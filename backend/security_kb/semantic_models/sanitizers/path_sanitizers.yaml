@@ -1,0 +1,19 @@
+id: "SAN-PATH-NORM"
+name: "Path Normalization & Allowlist Sanitizer"
+neutralizes_vulnerabilities:
+  - "PATH_TRAVERSAL"
+description: "Resolves canonical paths and strictly verifies that the resulting path resides within the intended base directory"
+languages:
+  - "javascript"
+  - "typescript"
+  - "python"
+libraries:
+  - "path"
+  - "os.path"
+signatures:
+  - pattern: "path.resolve($BASE, $INPUT).startsWith($BASE)"
+    neutralizing_mechanism: "PATH_NORMALIZATION"
+  - pattern: "path.basename($INPUT)"
+    neutralizing_mechanism: "ALLOWLIST_VALIDATION"
+  - pattern: "os.path.abspath(os.path.join($BASE, $INPUT)).startswith($BASE)"
+    neutralizing_mechanism: "PATH_NORMALIZATION"

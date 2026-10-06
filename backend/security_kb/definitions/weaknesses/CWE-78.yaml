@@ -1,0 +1,23 @@
+# Universal Weakness Definition: OS Command Injection
+weakness_id: "CWE-78"
+name: "Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')"
+category: "INJECTION"
+abstraction: "Base"
+
+executive_summary: |
+  OS command injection occurs when an application executes system commands using user-controllable input
+  via an underlying shell interpreter without sufficient sanitization or argument separation, allowing
+  an attacker to execute arbitrary OS commands with the privileges of the web application process.
+
+standards_mapping:
+  cwe: "CWE-78"
+  owasp_top10_2025: "A05:2025-Injection"
+  owasp_top10_2021: "A03:2021-Injection"
+  owasp_asvs_5: "V5.3.3"
+  owasp_wstg_4: "WSTG-INPV-12"
+  nist_ssdf_1_1: "PW.5.1"
+
+neutralizing_principles:
+  primary: "Avoid invoking system shells (e.g. use execFile instead of exec, shell=False in Python)"
+  secondary: "Use hardcoded command paths and strict argument arrays"
+  prohibited: "String concatenation of user parameters into command strings"

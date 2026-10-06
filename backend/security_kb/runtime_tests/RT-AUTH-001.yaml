@@ -1,0 +1,38 @@
+id: RT-AUTH-001
+name: Missing or Broken Authentication on Protected Endpoint
+version: 1.0.0
+category: authentication
+weakness_ref: CWE-287
+standards:
+  cwe: CWE-287
+  owasp_api: API2:2023-Broken-Authentication
+  owasp_top10: A07:2021-Identification-and-Authentication-Failures
+  asvs_5_0: V2.1
+precondition:
+  authenticated_as: anonymous
+  token_type: none
+  required_route_type: protected
+action:
+  method: GET
+  endpoint_pattern: /api/.*
+  headers: {}
+  params: {}
+  payload_type: none
+  payload: null
+expected:
+  status_codes:
+    - 401
+    - 403
+  required_headers: []
+  forbidden_headers: []
+  forbidden_body_patterns: []
+failure_evidence:
+  - status_code_200_without_credentials
+  - sensitive_data_returned_anonymously
+safety:
+  tier: READ_ONLY
+  non_destructive: true
+  rate_limit_per_second: 10
+remediation:
+  summary: Protected routes must enforce authentication middleware and reject unauthenticated requests.
+  recommended_fix: Apply JWT/session authentication guard middleware to all protected API routes.

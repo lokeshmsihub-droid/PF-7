@@ -1,0 +1,47 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://security-platform.internal/schemas/sink.schema.json",
+  "title": "TaintSinkDefinition",
+  "type": "object",
+  "required": ["id", "name", "weakness_ref", "vulnerability_class", "languages", "signatures"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^SNK-[A-Z0-9_-]+$" },
+    "name": { "type": "string" },
+    "weakness_ref": { "type": "string", "pattern": "^CWE-[0-9]+$" },
+    "vulnerability_class": {
+      "type": "string",
+      "enum": [
+        "SQL_INJECTION",
+        "COMMAND_INJECTION",
+        "SSRF",
+        "XSS",
+        "PATH_TRAVERSAL",
+        "DESERIALIZATION",
+        "PROTOTYPE_POLLUTION",
+        "CODE_EXECUTION",
+        "OPEN_REDIRECT",
+        "AUTHENTICATION",
+        "AUTHORIZATION"
+      ]
+    },
+    "description": { "type": "string" },
+    "model_version": { "type": "string" },
+    "status": { "type": "string", "enum": ["DRAFT", "APPROVED", "DEPRECATED", "RETIRED"] },
+    "last_reviewed": { "type": "string" },
+    "languages": { "type": "array", "items": { "type": "string" } },
+    "frameworks": { "type": "array", "items": { "type": "string" } },
+    "libraries": { "type": "array", "items": { "type": "string" } },
+    "signatures": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["pattern", "vulnerable_arguments"],
+        "properties": {
+          "pattern": { "type": "string" },
+          "vulnerable_arguments": { "type": "array", "items": { "type": "integer" } },
+          "target_library": { "type": "string" }
+        }
+      }
+    }
+  }
+}

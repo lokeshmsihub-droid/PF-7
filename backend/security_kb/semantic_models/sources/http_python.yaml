@@ -1,0 +1,35 @@
+id: "SRC-HTTP-PY"
+name: "Python Untrusted HTTP Request Inputs"
+category: "HTTP_REQUEST"
+description: "Entry points representing user-controlled input in FastAPI, Flask, and Django applications"
+languages:
+  - "python"
+frameworks:
+  - "fastapi"
+  - "flask"
+  - "django"
+signatures:
+  - pattern: "request.args"
+    taint_label: "TAINT_FLASK_QUERY"
+    exact_node_types: ["Attribute"]
+  - pattern: "request.form"
+    taint_label: "TAINT_FLASK_FORM"
+    exact_node_types: ["Attribute"]
+  - pattern: "request.json"
+    taint_label: "TAINT_FLASK_JSON"
+    exact_node_types: ["Attribute", "Call"]
+  - pattern: "request.GET"
+    taint_label: "TAINT_DJANGO_GET"
+    exact_node_types: ["Attribute"]
+  - pattern: "request.POST"
+    taint_label: "TAINT_DJANGO_POST"
+    exact_node_types: ["Attribute"]
+  - pattern: "Query(...)"
+    taint_label: "TAINT_FASTAPI_QUERY"
+    exact_node_types: ["Call"]
+  - pattern: "Path(...)"
+    taint_label: "TAINT_FASTAPI_PATH"
+    exact_node_types: ["Call"]
+  - pattern: "Body(...)"
+    taint_label: "TAINT_FASTAPI_BODY"
+    exact_node_types: ["Call"]

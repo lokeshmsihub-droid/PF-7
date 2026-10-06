@@ -45,10 +45,14 @@ class RiskEngine:
         cls,
         findings: List[CanonicalFinding],
         repo_profile: Dict[str, Any] = None,
+        profile: Dict[str, Any] = None,
+        **kwargs,
     ) -> RiskAssessment:
         """
         Compute deterministic risk score and return explainable reasons.
         """
+        if repo_profile is None:
+            repo_profile = profile or {}
         sev_counts = {
             Severity.CRITICAL.value: 0,
             Severity.HIGH.value: 0,
@@ -63,43 +67,69 @@ class RiskEngine:
         test_fixture_finding_count = 0
         sast_vulnerabilities_count = 0
 
-        category_counts: Dict[str, int] = {}
+        crypto_count = 0
+        injection_count = 0
+        deserialization_count = 0
+        sca_vuln_count = 0
+
         for f in findings:
-            sev = f.severity.value
+            cls_val = getattr(f, "classification", "CONFIRMED")
+            if hasattr(cls_val, "value"):
+                cls_val = cls_val.value
+            # False positives do not contribute to risk
+            if cls_val == "FALSE_POSITIVE":
+                continue
+
+            sev = f.severity.value if hasattr(f.severity, "value") else str(f.severity)
             sev_counts[sev] = sev_counts.get(sev, 0) + 1
 
-            base = cls.SEVERITY_BASE_WEIGHTS.get(f.severity, 0.0)
-            conf_mult = cls.CONFIDENCE_MULTIPLIERS.get(f.confidence, 0.75)
+            base = cls.SEVERITY_BASE_WEIGHTS.get(f.severity if isinstance(f.severity, Severity) else Severity(sev), 0.0)
+            conf = f.confidence if isinstance(f.confidence, Confidence) else Confidence(f.confidence.value if hasattr(f.confidence, "value") else str(f.confidence))
+            conf_mult = cls.CONFIDENCE_MULTIPLIERS.get(conf, 0.75)
 
-            # Contextual penalty adjustments
-            context_mult = 1.0
-            is_test = False
-            if "TEST_FIXTURE" in f.tags or any(t in f.location.file_path.lower() for t in ["test/", "tests/", "spec/", "__tests__"]):
-                context_mult = 0.3
-                is_test = True
+            # Contextual penalty adjustments: test fixtures receive heavy discount
+            env_val = getattr(f, "environment", "PRODUCTION")
+            if hasattr(env_val, "value"):
+                env_val = env_val.value
+            is_test = (
+                cls_val == "TEST_FIXTURE" or
+                env_val in {"TEST", "FIXTURE"} or
+                "TEST_FIXTURE" in getattr(f, "tags", []) or
+                any(t in f.location.file_path.lower() for t in ["test/", "tests/", "spec/", "__tests__", "fixture"])
+            )
+
+            context_mult = 0.05 if is_test else 1.0
+            if is_test:
                 test_fixture_finding_count += 1
 
             item_weight = base * conf_mult * context_mult
             weighted_sum += item_weight
 
-            if f.severity == Severity.CRITICAL and f.confidence == Confidence.HIGH and not is_test:
-                high_conf_critical_count += 1
+            cap_str = f.capability.value if hasattr(f.capability, "value") else str(f.capability)
+            is_secret = (cap_str == "SECRETS" or "SECRET" in f.condition_id.upper() or any("798" in str(c) for c in f.cwe))
 
-            if f.capability.value == "SECRETS" and f.confidence == Confidence.HIGH and not is_test:
+            if sev == Severity.CRITICAL.value and conf == Confidence.HIGH and not is_test:
+                if not is_secret:
+                    high_conf_critical_count += 1
+
+            if is_secret and conf == Confidence.HIGH and not is_test and cls_val in {"CONFIRMED", "VERIFIED"}:
                 high_conf_secret_count += 1
 
-            # Identify finding category for explainable reasons
-            cat = getattr(f, "category", "") or ""
-            if not cat:
-                if any("327" in str(c) for c in f.cwe) or "md5" in f.title.lower() or "hash" in f.title.lower():
-                    cat = "Weak Cryptography"
-                elif any("78" in str(c) or "89" in str(c) or "95" in str(c) for c in f.cwe) or "injection" in f.title.lower() or "taint" in f.title.lower():
-                    cat = "Code Injection"
-                elif f.capability.value == "SECRETS":
-                    cat = "Secrets"
-                else:
-                    cat = f.capability.value
-            category_counts[cat] = category_counts.get(cat, 0) + 1
+            # Identify finding category for explainable reasons into unified buckets
+            cat = (getattr(f, "category", "") or "").lower()
+            title_l = f.title.lower()
+            cwe_str = "".join(str(c) for c in f.cwe)
+
+            # Application-layer flaws strictly scoped to SAST non-test source files
+            if cap_str == "SAST" and not is_test:
+                if any(k in cat or k in title_l for k in ["crypto", "hash", "md5"]) or "327" in cwe_str:
+                    crypto_count += 1
+                elif any(k in cat or k in title_l for k in ["injection", "taint", "sqli", "cmdi", "xss"]) or any(c in cwe_str for c in ["78", "79", "89", "95"]):
+                    injection_count += 1
+                elif "deserialization" in cat or "pickle" in cat or "yaml" in cat or "502" in cwe_str:
+                    deserialization_count += 1
+            elif cap_str == "SCA" and not is_test:
+                sca_vuln_count += 1
 
         # Non-linear asymptotic saturation curve: Score = 100 * (1 - e^(-weighted_sum / 38))
         if weighted_sum <= 0.0:
@@ -120,30 +150,32 @@ class RiskEngine:
         else:
             level = "NONE"
 
-        # Construct clear, explainable reasons
+        # Construct clear, explainable, non-duplicate reasons
         reasons: List[str] = []
         if sev_counts[Severity.CRITICAL.value] > 0:
             c_count = sev_counts[Severity.CRITICAL.value]
             reasons.append(f"{c_count} Critical severity security finding{'s' if c_count > 1 else ''} detected")
 
+        # Credential exposure is ONLY stated when verified credentials actually exist
+        if high_conf_secret_count > 0:
+            reasons.append(f"{high_conf_secret_count} verified production credential leak{'s' if high_conf_secret_count > 1 else ''} detected")
+
         if high_conf_critical_count > 0:
-            reasons.append(f"{high_conf_critical_count} high-confidence production credential/vulnerability exposure in non-test source files")
-        elif high_conf_secret_count > 0:
-            reasons.append(f"{high_conf_secret_count} high-confidence secret token{'s' if high_conf_secret_count > 1 else ''} detected")
+            reasons.append(f"{high_conf_critical_count} high-confidence production critical vulnerability exposure in non-test source files")
 
         if sev_counts[Severity.HIGH.value] > 0:
             h_count = sev_counts[Severity.HIGH.value]
             reasons.append(f"{h_count} High severity finding{'s' if h_count > 1 else ''} present in application")
 
-        # Specific category-aligned reasons
-        for cat, cnt in category_counts.items():
-            cat_l = cat.lower()
-            if "crypto" in cat_l or "hash" in cat_l:
-                reasons.append(f"{cnt} weak cryptography / broken hash finding{'s' if cnt > 1 else ''} detected")
-            elif "injection" in cat_l or "taint" in cat_l:
-                reasons.append(f"{cnt} application-layer code injection / taint flaw{'s' if cnt > 1 else ''} detected")
-            elif "deserialization" in cat_l:
-                reasons.append(f"{cnt} insecure deserialization flaw{'s' if cnt > 1 else ''} detected")
+        # Specific category-aligned reasons without duplicate lines
+        if crypto_count > 0:
+            reasons.append(f"{crypto_count} weak cryptography / broken hash finding{'s' if crypto_count > 1 else ''} detected")
+        if injection_count > 0:
+            reasons.append(f"{injection_count} application-layer code injection / taint flaw{'s' if injection_count > 1 else ''} detected")
+        if deserialization_count > 0:
+            reasons.append(f"{deserialization_count} insecure deserialization flaw{'s' if deserialization_count > 1 else ''} detected")
+        if sca_vuln_count > 0:
+            reasons.append(f"{sca_vuln_count} third-party dependency package vulnerabilit{'ies' if sca_vuln_count > 1 else 'y'} identified")
 
         if test_fixture_finding_count > 0:
             reasons.append(f"{test_fixture_finding_count} finding{'s' if test_fixture_finding_count > 1 else ''} identified in test fixtures (risk-downgraded)")

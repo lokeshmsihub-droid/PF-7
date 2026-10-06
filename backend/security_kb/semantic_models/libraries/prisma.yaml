@@ -1,0 +1,32 @@
+library_id: "LIB-PRISMA"
+name: "Prisma ORM"
+ecosystem: "javascript"
+version_compatibility: ">=4.0.0 <=6.x"
+model_version: "1.0.0"
+status: "APPROVED"
+last_reviewed: "2026-09-25"
+description: "Type-safe next-generation ORM for Node.js and TypeScript"
+
+semantic_mappings:
+  - method: "prisma.$queryRawUnsafe"
+    semantic_role: "SINK"
+    mapped_id: "SNK-SQL-RAW"
+    vulnerable_args: [0]
+    safe_alternatives: ["prisma.$queryRaw`SELECT ... ${id}`"]
+    notes: "Raw string interpolation executes dynamically without parameter binding"
+
+  - method: "prisma.$executeRawUnsafe"
+    semantic_role: "SINK"
+    mapped_id: "SNK-SQL-RAW"
+    vulnerable_args: [0]
+    safe_alternatives: ["prisma.$executeRaw`UPDATE ... ${id}`"]
+
+  - method: "prisma.$queryRaw"
+    semantic_role: "SANITIZER"
+    mapped_id: "SAN-SQL-PARAM"
+    notes: "Tagged template literal automatically binds interpolated values as parameterized SQL inputs"
+
+  - method: "prisma.model.findUnique"
+    semantic_role: "SANITIZER"
+    mapped_id: "SAN-SQL-PARAM"
+    notes: "Type-safe high-level model queries automatically use prepared parameterized bindings"

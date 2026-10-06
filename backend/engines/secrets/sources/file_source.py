@@ -17,6 +17,24 @@ IGNORED_EXTENSIONS: Set[str] = {
 IGNORED_DIRS: Set[str] = {
     ".git", ".svn", ".hg", "node_modules", "venv", ".venv",
     "__pycache__", ".idea", ".vscode", "dist", "build",
+    "data", "vulnerability_scans", "cached_repos", ".pytest_cache",
+    ".scanner_cache", "coverage", ".coverage"
+}
+
+IGNORED_FILENAMES: Set[str] = {
+    "go.sum",
+    "package-lock.json",
+    "pnpm-lock.yaml",
+    "yarn.lock",
+    "cargo.lock",
+    "poetry.lock",
+    "composer.lock",
+    "pipfile.lock",
+    "packages.lock.json",
+    "flake.lock",
+    "mix.lock",
+    "rebar.lock",
+    "gemfile.lock",
 }
 
 
@@ -37,7 +55,15 @@ class FileSource:
         else:
             for root, dirs, files in os.walk(base_path):
                 dirs[:] = [d for d in dirs if d not in IGNORED_DIRS and not d.startswith(".git")]
+                if any(p in root for p in IGNORED_DIRS):
+                    continue
                 for f in files:
+                    if f.lower() in IGNORED_FILENAMES:
+                        continue
+                    if "scan-" in f and f.endswith(".json"):
+                        continue
+                    if f.endswith((".min.js", ".min.css", ".bundle.js", ".map")):
+                        continue
                     fp = Path(root) / f
                     if fp.suffix.lower() not in IGNORED_EXTENSIONS:
                         target_files.append(fp)

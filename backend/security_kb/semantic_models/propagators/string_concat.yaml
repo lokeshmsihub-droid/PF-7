@@ -1,0 +1,22 @@
+id: "PROP-STRCAT"
+name: "Binary String Concatenation Propagator"
+category: "STRING_CONCATENATION"
+description: "Propagates taint when a tainted operand is concatenated using the '+' operator or string methods"
+model_version: "1.0.0"
+status: "APPROVED"
+last_reviewed: "2026-09-25"
+languages:
+  - "javascript"
+  - "typescript"
+  - "python"
+propagation_rules:
+  - mechanism: "BinaryPlusExpression"
+    from_target: "left | right"
+    to_target: "BinaryExpression"
+    ast_node_types: ["BinaryExpression", "BinOp"]
+    preserves_taint: true
+  - mechanism: "StringConcatMethod"
+    from_target: "callee | arguments[i]"
+    to_target: "CallExpression"
+    ast_node_types: ["CallExpression"]
+    preserves_taint: true

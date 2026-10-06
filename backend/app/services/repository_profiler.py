@@ -45,6 +45,9 @@ class RepositoryProfile:
     container_paths: List[str] = field(default_factory=list)
     iac: List[str] = field(default_factory=list)
     iac_paths: List[str] = field(default_factory=list)
+    has_ai: bool = False
+    has_openapi: bool = False
+    has_web_api: bool = False
     file_count: int = 0
 
     def to_dict(self) -> Dict[str, Any]:
@@ -128,19 +131,93 @@ class RepositoryProfiler:
                         iac.add("Kubernetes")
                         iac_paths.add(rel_p)
 
+                    # Framework & Manifest Inspection
+                    if file == "package.json":
+                        try:
+                            import json
+                            with open(fp, "r", encoding="utf-8", errors="ignore") as jf:
+                                pkg_data = json.load(jf)
+                                deps = {**pkg_data.get("dependencies", {}), **pkg_data.get("devDependencies", {})}
+                                if "express" in deps:
+                                    frameworks.add("Express")
+                                if "hono" in deps:
+                                    frameworks.add("Hono")
+                                if "@nestjs/core" in deps or "nestjs" in deps:
+                                    frameworks.add("NestJS")
+                                if "next" in deps:
+                                    frameworks.add("Next.js")
+                                if "fastify" in deps:
+                                    frameworks.add("Fastify")
+                                if "react" in deps:
+                                    frameworks.add("React")
+                                if any(k in deps for k in ["langchain", "@langchain/core", "@langchain/community"]):
+                                    frameworks.add("LangChain")
+                                if "openai" in deps:
+                                    frameworks.add("OpenAI")
+                                if "@anthropic-ai/sdk" in deps:
+                                    frameworks.add("Anthropic")
+                                if any("mcp" in k or "@modelcontextprotocol" in k for k in deps):
+                                    frameworks.add("MCP")
+                                if any(k in deps for k in ["chromadb", "@qdrant/js-client-rest", "@pinecone-database/pinecone"]):
+                                    frameworks.add("VectorDB")
+                        except Exception:
+                            pass
+
+                    # Requirements / Python manifest inspection
+                    if file in {"requirements.txt", "Pipfile"}:
+                        try:
+                            with open(fp, "r", encoding="utf-8", errors="ignore") as rf:
+                                req_text = rf.read().lower()
+                                if "flask" in req_text:
+                                    frameworks.add("Flask")
+                                if "fastapi" in req_text:
+                                    frameworks.add("FastAPI")
+                                if "django" in req_text:
+                                    frameworks.add("Django")
+                                if "langchain" in req_text:
+                                    frameworks.add("LangChain")
+                                if "openai" in req_text:
+                                    frameworks.add("OpenAI")
+                                if "anthropic" in req_text:
+                                    frameworks.add("Anthropic")
+                                if "llama-index" in req_text or "llamaindex" in req_text:
+                                    frameworks.add("LlamaIndex")
+                                if "mcp" in req_text:
+                                    frameworks.add("MCP")
+                                if any(v in req_text for v in ["qdrant", "pinecone", "chromadb"]):
+                                    frameworks.add("VectorDB")
+                        except Exception:
+                            pass
+
+                    # OpenAPI / Swagger detection
+                    if file.lower() in {"openapi.json", "openapi.yaml", "openapi.yml", "swagger.json", "swagger.yaml", "swagger.yml"}:
+                        manifest_paths.add(rel_p)
+
                     # Framework quick detection (inspect Python imports)
                     if ext == ".py":
                         try:
                             with open(fp, "r", encoding="utf-8", errors="ignore") as f:
-                                head = f.read(1024)
-                                if "from fastapi" in head or "import fastapi" in head:
+                                head = f.read(1024).lower()
+                                if "fastapi" in head:
                                     frameworks.add("FastAPI")
-                                if "from flask" in head or "import flask" in head:
+                                if "flask" in head:
                                     frameworks.add("Flask")
-                                if "from django" in head or "import django" in head:
+                                if "django" in head:
                                     frameworks.add("Django")
+                                if "langchain" in head:
+                                    frameworks.add("LangChain")
+                                if "openai" in head:
+                                    frameworks.add("OpenAI")
+                                if "anthropic" in head:
+                                    frameworks.add("Anthropic")
                         except Exception:
                             pass
+
+        web_fws = {"Express", "Hono", "NestJS", "FastAPI", "Flask", "Django", "Fastify", "Next.js"}
+        ai_fws = {"LangChain", "OpenAI", "Anthropic", "MCP", "LlamaIndex", "VectorDB"}
+        has_web = bool(frameworks.intersection(web_fws))
+        has_ai = bool(frameworks.intersection(ai_fws))
+        has_openapi = any("openapi" in p.lower() or "swagger" in p.lower() for p in manifest_paths)
 
         return RepositoryProfile(
             languages=sorted(list(langs)),
@@ -152,6 +229,9 @@ class RepositoryProfiler:
             container_paths=sorted(list(container_paths)),
             iac=sorted(list(iac)),
             iac_paths=sorted(list(iac_paths)),
+            has_ai=has_ai,
+            has_openapi=has_openapi,
+            has_web_api=has_web,
             file_count=file_count,
         )
 

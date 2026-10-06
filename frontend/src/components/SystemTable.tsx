@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { Search, Filter, RefreshCw, Columns, ChevronDown, ChevronLeft, ChevronRight, CheckCircle2, AlertCircle } from 'lucide-react';
 import { System, SystemCategory } from '../types';
 import { ProviderIcon } from './ProviderIcon';
+import { Pagination } from './Pagination';
 
 interface SystemTableProps {
   systems: System[];
@@ -369,54 +370,16 @@ export const SystemTable: React.FC<SystemTableProps> = ({
           </tbody>
         </table>
 
-        {/* Compact Pagination Bar */}
-        <div className="px-5 py-3 border-t border-[#E8E9ED] bg-white flex items-center justify-between text-[12px] text-[#666A73]">
-          {/* Bottom Left: Rows per page */}
-          <div className="flex items-center space-x-2">
-            <span>Rows per page</span>
-            <select
-              value={rowsPerPage}
-              onChange={(e) => {
-                setRowsPerPage(Number(e.target.value));
-                setCurrentPage(1);
-              }}
-              className="bg-[#FAFAFB] border border-[#E8E9ED] rounded px-1.5 py-0.5 text-[11px] focus:outline-none focus:border-[#5876D8]"
-            >
-              <option value="5">5</option>
-              <option value="10">10</option>
-              <option value="25">25</option>
-            </select>
-          </div>
-
-          {/* Bottom Right: Page counts & Prev/Next */}
-          <div className="flex items-center space-x-3">
-            <span>
-              {totalCount === 0
-                ? '0 of 0'
-                : `${startIndex + 1}–${Math.min(startIndex + rowsPerPage, totalCount)} of ${totalCount}`}
-            </span>
-            <div className="flex items-center space-x-1">
-              <button
-                onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
-                disabled={currentPage <= 1}
-                className="p-1 rounded border border-[#E8E9ED] disabled:opacity-40 hover:bg-[#FAFAFB] text-[#24262B] transition-colors"
-                aria-label="Previous page"
-              >
-                <ChevronLeft className="w-3.5 h-3.5" />
-              </button>
-              <button
-                onClick={() =>
-                  setCurrentPage((p) => (p * rowsPerPage < totalCount ? p + 1 : p))
-                }
-                disabled={currentPage * rowsPerPage >= totalCount}
-                className="p-1 rounded border border-[#E8E9ED] disabled:opacity-40 hover:bg-[#FAFAFB] text-[#24262B] transition-colors"
-                aria-label="Next page"
-              >
-                <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-        </div>
+        {/* Interactive Pagination Bar */}
+        <Pagination
+          currentPage={currentPage}
+          totalCount={totalCount}
+          pageSize={rowsPerPage}
+          onPageChange={setCurrentPage}
+          onPageSizeChange={setRowsPerPage}
+          pageSizeOptions={[5, 10, 25, 50]}
+          itemLabel="systems"
+        />
       </div>
     </div>
   );

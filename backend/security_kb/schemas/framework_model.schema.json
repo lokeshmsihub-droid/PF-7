@@ -1,0 +1,43 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://security-platform.internal/schemas/framework_model.schema.json",
+  "title": "FrameworkModelDefinition",
+  "type": "object",
+  "required": ["framework_id", "name", "ecosystem", "version_compatibility"],
+  "properties": {
+    "framework_id": { "type": "string" },
+    "name": { "type": "string" },
+    "ecosystem": { "type": "string" },
+    "version_compatibility": { "type": "string" },
+    "entry_points": {
+      "type": "object",
+      "properties": {
+        "file_patterns": { "type": "array", "items": { "type": "string" } },
+        "routing_conventions": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "security_boundaries": {
+      "type": "object",
+      "properties": {
+        "client_server_separation": { "type": "boolean" },
+        "server_actions_marker": { "type": "string" },
+        "public_env_prefix": { "type": "string" }
+      }
+    },
+    "implicit_sanitizers": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "dangerous_apis": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["api_name", "risk_type"],
+        "properties": {
+          "api_name": { "type": "string" },
+          "risk_type": { "type": "string" }
+        }
+      }
+    }
+  }
+}

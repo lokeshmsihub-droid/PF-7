@@ -1,0 +1,33 @@
+# Universal Weakness Definition: Prototype Pollution
+# Language-agnostic security vulnerability concept (JavaScript/TypeScript runtime specific)
+
+weakness_id: "CWE-1321"
+name: "Improperly Controlled Modification of Object Prototype Attributes ('Prototype Pollution')"
+category: "INTEGRITY"
+abstraction: "Base"
+
+executive_summary: |
+  Prototype pollution occurs when user-controlled input can modify JavaScript object prototype properties
+  (such as Object.prototype) through insecure recursive object merging, deep cloning, or property path
+  assignment (e.g. lodash.merge, unvalidated obj[a][b] = c). Injecting properties into Object.prototype
+  pollutes all objects across the runtime, leading to authentication bypass, denial of service, or remote code execution.
+
+standards_mapping:
+  cwe: "CWE-1321"
+  owasp_top10_2025: "A08:2025-Software or Data Integrity Failures"
+  owasp_top10_2021: "A08:2021-Software and Data Integrity Failures"
+  owasp_asvs_5: "V5.5.3"
+  owasp_wstg_4: "WSTG-INPV-18"
+  nist_ssdf_1_1: "PW.5.1"
+
+theoretical_attack_vectors:
+  - "JSON body injection: {\"__proto__\": {\"isAdmin\": true}}"
+  - "Path mutation via query params: ?constructor.prototype.status=500"
+  - "Pollution of child_process options: injecting 'shell' or 'env' into default process spawn arguments"
+  - "Denial of service: overwriting toString or valueOf causing global unhandled exceptions"
+
+neutralizing_principles:
+  primary: "Freeze prototypes at application startup: Object.freeze(Object.prototype)"
+  secondary: "Use prototype-less objects for maps and lookup dictionaries: Object.create(null) or new Map()"
+  tertiary: "Explicit key validation: sanitize and reject keys matching '__proto__', 'constructor', or 'prototype'"
+  prohibited: "Naive recursive Object.assign without prototype key filtering"

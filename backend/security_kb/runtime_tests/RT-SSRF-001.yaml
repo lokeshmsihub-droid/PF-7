@@ -1,0 +1,42 @@
+id: RT-SSRF-001
+name: Server-Side Request Forgery Canary Runtime Validation
+version: 1.0.0
+category: ssrf
+weakness_ref: CWE-918
+standards:
+  cwe: CWE-918
+  owasp_api: API7:2023-Server-Side-Request-Forgery
+  owasp_top10: A10:2021-Server-Side-Request-Forgery
+  asvs_5_0: V12.6
+precondition:
+  authenticated_as: authorized_user
+  token_type: bearer_jwt
+  required_route_type: url_fetch_or_webhook
+action:
+  method: POST
+  endpoint_pattern: /api/.*
+  headers:
+    Content-Type: "application/json"
+  params: {}
+  payload_type: loopback_canary
+  payload:
+    url: "http://127.0.0.1:80/internal-status"
+expected:
+  status_codes:
+    - 400
+    - 403
+  required_headers: []
+  forbidden_headers: []
+  forbidden_body_patterns:
+    - "canary_token_received"
+    - "root:x:0:0"
+failure_evidence:
+  - loopback_network_call_executed
+  - internal_metadata_or_service_returned
+safety:
+  tier: SAFE_PROBE
+  non_destructive: true
+  rate_limit_per_second: 5
+remediation:
+  summary: Validate and restrict outbound URLs using an explicit hostname whitelist and reject private/loopback IP spaces.
+  recommended_fix: Validate URLs with an SSRF protector library that resolves DNS and blocks RFC-1918 / loopback IP addresses.

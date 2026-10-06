@@ -1,0 +1,25 @@
+library_id: "LIB-AXIOS"
+name: "Axios HTTP Client"
+ecosystem: "javascript"
+version_compatibility: ">=1.0.0 <=1.8.x"
+model_version: "1.0.0"
+status: "APPROVED"
+last_reviewed: "2026-09-25"
+description: "Promise-based HTTP client for the browser and node.js"
+
+semantic_mappings:
+  - method: "axios.get"
+    semantic_role: "SINK"
+    mapped_id: "SNK-SSRF-REQ"
+    vulnerable_args: [0]
+    safe_alternatives: ["validateAllowlist(url) && axios.get(url)"]
+
+  - method: "axios.post"
+    semantic_role: "SINK"
+    mapped_id: "SNK-SSRF-REQ"
+    vulnerable_args: [0]
+
+  - method: "axios.request"
+    semantic_role: "SINK"
+    mapped_id: "SNK-SSRF-REQ"
+    vulnerable_args: [0]

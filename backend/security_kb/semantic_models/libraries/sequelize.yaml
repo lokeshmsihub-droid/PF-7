@@ -1,0 +1,21 @@
+library_id: "LIB-SEQUELIZE"
+name: "Sequelize ORM"
+ecosystem: "javascript"
+version_compatibility: ">=6.0.0 <=7.x"
+model_version: "1.0.0"
+status: "APPROVED"
+last_reviewed: "2026-09-25"
+description: "Promise-based Node.js ORM for Postgres, MySQL, MariaDB, SQLite, and Microsoft SQL Server"
+
+semantic_mappings:
+  - method: "sequelize.query"
+    semantic_role: "SINK"
+    mapped_id: "SNK-SQL-RAW"
+    vulnerable_args: [0]
+    safe_alternatives: ["sequelize.query(sql, { replacements: { id } })", "sequelize.query(sql, { bind: [id] })"]
+    notes: "Direct string arguments without replacements/bind options are vulnerable to SQL injection"
+
+  - method: "Model.findAll"
+    semantic_role: "SANITIZER"
+    mapped_id: "SAN-SQL-PARAM"
+    notes: "ORM query builders parameterize where clause values by default"

@@ -1,0 +1,27 @@
+id: "PROP-ARRAYS"
+name: "Array Element & Collection Transformation Propagator"
+category: "ARRAY_ELEMENT"
+description: "Propagates taint across array indices, Array.prototype.map, filter, and collection elements"
+model_version: "1.0.0"
+status: "APPROVED"
+last_reviewed: "2026-09-25"
+languages:
+  - "javascript"
+  - "typescript"
+  - "python"
+propagation_rules:
+  - mechanism: "ArrayElementIndex"
+    from_target: "elements[i]"
+    to_target: "array[index]"
+    ast_node_types: ["ArrayExpression", "List"]
+    preserves_taint: true
+  - mechanism: "ArrayMapTransformation"
+    from_target: "array"
+    to_target: "callbackParam"
+    ast_node_types: ["CallExpression"]
+    preserves_taint: true
+  - mechanism: "ArraySpread"
+    from_target: "argument"
+    to_target: "ArrayExpression"
+    ast_node_types: ["SpreadElement"]
+    preserves_taint: true

@@ -20,21 +20,90 @@ type MainTopTab = 'systems' | 'monitoring';
 
 export default function App() {
   // Navigation & View State
-  const [activeNav, setActiveNav] = useState<NavItem>('change-management');
-  const [activeTopTab, setActiveTopTab] = useState<MainTopTab>('systems');
+  const [activeNav, setActiveNav] = useState<NavItem>(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const nav = urlParams.get('nav');
+    if (nav === 'vulnerabilities' || nav === 'change-management') return nav;
+    return (localStorage.getItem('active_nav') as NavItem) || 'change-management';
+  });
+
+  const [activeTopTab, setActiveTopTab] = useState<MainTopTab>(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const tab = urlParams.get('view');
+    if (tab === 'monitoring' || tab === 'systems') return tab;
+    return 'systems';
+  });
+
   const [selectedSystemId, setSelectedSystemId] = useState<string | null>(() => {
     const urlParams = new URLSearchParams(window.location.search);
-    return urlParams.get('system_id') || null;
+    return urlParams.get('system_id') || localStorage.getItem('active_system_id') || null;
   });
+
+  const updateUrlAndState = (newNav: NavItem, newTopTab: MainTopTab, newSysId: string | null) => {
+    const url = new URL(window.location.href);
+    url.searchParams.set('nav', newNav);
+    try {
+      localStorage.setItem('active_nav', newNav);
+    } catch (_) {}
+
+    if (newNav === 'change-management') {
+      url.searchParams.set('view', newTopTab);
+      if (newSysId) {
+        url.searchParams.set('system_id', newSysId);
+        try {
+          localStorage.setItem('active_system_id', newSysId);
+        } catch (_) {}
+      } else {
+        url.searchParams.delete('system_id');
+        url.searchParams.delete('tab');
+        try {
+          localStorage.removeItem('active_system_id');
+        } catch (_) {}
+      }
+    } else {
+      url.searchParams.delete('view');
+      url.searchParams.delete('system_id');
+      url.searchParams.delete('tab');
+    }
+    window.history.pushState({}, '', url.toString());
+  };
+
+  const handleSelectNav = (nav: NavItem) => {
+    setActiveNav(nav);
+    if (nav === 'vulnerabilities') {
+      setSelectedSystemId(null);
+      updateUrlAndState(nav, 'systems', null);
+    } else {
+      updateUrlAndState(nav, activeTopTab, selectedSystemId);
+    }
+  };
+
+  const handleSelectTopTab = (tab: MainTopTab) => {
+    setActiveTopTab(tab);
+    updateUrlAndState(activeNav, tab, selectedSystemId);
+  };
 
   const handleSelectSystemId = (id: string | null) => {
     setSelectedSystemId(id);
-    if (id) {
-      localStorage.setItem('active_system_id', id);
-    } else {
-      localStorage.removeItem('active_system_id');
-    }
+    updateUrlAndState(activeNav, activeTopTab, id);
   };
+
+  useEffect(() => {
+    const onPopState = () => {
+      const urlParams = new URLSearchParams(window.location.search);
+      const nav = urlParams.get('nav');
+      if (nav === 'vulnerabilities' || nav === 'change-management') {
+        setActiveNav(nav);
+      }
+      const view = urlParams.get('view');
+      if (view === 'monitoring' || view === 'systems') {
+        setActiveTopTab(view);
+      }
+      setSelectedSystemId(urlParams.get('system_id') || null);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
   // Data Store State
   const [systems, setSystems] = useState<System[]>([]);
@@ -171,12 +240,7 @@ export default function App() {
       {/* Fixed Left Sidebar */}
       <Sidebar
         activeNav={activeNav}
-        onSelectNav={(nav) => {
-          setActiveNav(nav);
-          if (nav === 'vulnerabilities') {
-            handleSelectSystemId(null);
-          }
-        }}
+        onSelectNav={handleSelectNav}
         onOpenSettings={() => setIsSettingsOpen(true)}
       />
 
@@ -243,7 +307,7 @@ export default function App() {
                 <div className="border-b border-[#E8E9ED] flex space-x-6">
                   <button
                     id="tab-change-management-systems"
-                    onClick={() => setActiveTopTab('systems')}
+                    onClick={() => handleSelectTopTab('systems')}
                     className={`pb-2.5 text-[13px] font-medium transition-colors relative ${activeTopTab === 'systems'
                       ? 'text-[#24262B] font-semibold'
                       : 'text-[#666A73] hover:text-[#5876D8]'
@@ -257,7 +321,7 @@ export default function App() {
 
                   <button
                     id="tab-monitoring-global"
-                    onClick={() => setActiveTopTab('monitoring')}
+                    onClick={() => handleSelectTopTab('monitoring')}
                     className={`pb-2.5 text-[13px] font-medium transition-colors relative ${activeTopTab === 'monitoring'
                       ? 'text-[#24262B] font-semibold'
                       : 'text-[#666A73] hover:text-[#5876D8]'

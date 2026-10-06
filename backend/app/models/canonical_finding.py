@@ -18,6 +18,8 @@ class Capability(str, Enum):
     CONTAINER = "CONTAINER"
     SBOM = "SBOM"
     DAST = "DAST"
+    PENTEST = "PENTEST"
+    AI_SECURITY = "AI_SECURITY"
 
 
 class Severity(str, Enum):
@@ -81,6 +83,26 @@ class FindingEvidence:
         return asdict(self)
 
 
+class FindingClassification(str, Enum):
+    CONFIRMED = "CONFIRMED"
+    NEEDS_REVIEW = "NEEDS_REVIEW"
+    FALSE_POSITIVE = "FALSE_POSITIVE"
+    TEST_FIXTURE = "TEST_FIXTURE"
+    ACCEPTED_RISK = "ACCEPTED_RISK"
+    SUPPRESSED = "SUPPRESSED"
+    VERIFIED = "VERIFIED"
+    REOPENED = "REOPENED"
+
+
+class FindingEnvironment(str, Enum):
+    PRODUCTION = "PRODUCTION"
+    DEVELOPMENT = "DEVELOPMENT"
+    TEST = "TEST"
+    FIXTURE = "FIXTURE"
+    EXAMPLE = "EXAMPLE"
+    DOCUMENTATION = "DOCUMENTATION"
+
+
 @dataclass
 class CanonicalFinding:
     condition_id: str
@@ -105,7 +127,48 @@ class CanonicalFinding:
     cisa_kev_due_date: Optional[str] = None
     threat_intel: Dict[str, Any] = field(default_factory=dict)
 
+    # Lightweight Finding Accuracy & Validation Layer Attributes
+    finding_id: str = ""
+    engine: str = ""
+    rule_id: str = ""
+    vulnerability_id: str = ""
+    asset: str = "default-asset"
+    repository: str = ""
+    branch: str = "main"
+    file_path: str = ""
+    line: int = 1
+    classification: str = FindingClassification.NEEDS_REVIEW.value
+    environment: str = FindingEnvironment.PRODUCTION.value
+    production_exposure: bool = True
+    validation_reason: str = ""
+    affected_version: Optional[str] = None
+    affected_range: Optional[str] = None
+    fixed_version: Optional[str] = None
+    source_to_sink_trace: Optional[str] = None
+    sanitizer_status: str = "NONE"
+    test_fixture_status: str = "PRODUCTION"
+    correlation_sources: List[str] = field(default_factory=list)
+    risk: Dict[str, Any] = field(default_factory=dict)
+    status: str = "OPEN"
+
     def __post_init__(self):
+        if not self.finding_id:
+            loc_path = getattr(self.location, "file_path", "")
+            loc_line = getattr(self.location, "start_line", 1)
+            raw_id = f"{self.condition_id}:{loc_path}:{loc_line}:{self.title}"
+            self.finding_id = f"VULN-{hashlib.sha256(raw_id.encode('utf-8')).hexdigest()[:10].upper()}"
+        if not self.engine:
+            self.engine = self.capability.value if hasattr(self.capability, "value") else str(self.capability)
+        if not self.rule_id:
+            self.rule_id = self.condition_id
+        if not self.vulnerability_id:
+            self.vulnerability_id = self.cve or self.condition_id
+        if not self.file_path and hasattr(self, "location") and self.location:
+            self.file_path = self.location.file_path
+        if (not self.line or self.line == 1) and hasattr(self, "location") and self.location:
+            self.line = self.location.start_line
+        if not self.correlation_sources:
+            self.correlation_sources = [self.engine]
         if not self.fingerprint:
             self.fingerprint = self.compute_fingerprint()
 
@@ -120,7 +183,11 @@ class CanonicalFinding:
 
     def to_dict(self) -> Dict[str, Any]:
         d = asdict(self)
-        d["capability"] = self.capability.value
-        d["severity"] = self.severity.value
-        d["confidence"] = self.confidence.value
+        d["capability"] = self.capability.value if hasattr(self.capability, "value") else str(self.capability)
+        d["severity"] = self.severity.value if hasattr(self.severity, "value") else str(self.severity)
+        d["confidence"] = self.confidence.value if hasattr(self.confidence, "value") else str(self.confidence)
+        if hasattr(self.classification, "value"):
+            d["classification"] = self.classification.value
+        if hasattr(self.environment, "value"):
+            d["environment"] = self.environment.value
         return d

@@ -103,7 +103,7 @@ class VulnerabilityNumberedCanvas(NumberedCanvas):
 
             self.setFont("Helvetica-Bold", 7.5)
             self.setFillColor(colors.HexColor("#1F497D"))
-            self.drawRightString(576, 763, "VULNERABILITY & SECURITY POSTURE AUDIT REPORT")
+            self.drawRightString(576, 763, getattr(self, "running_header", "VULNERABILITY & SECURITY POSTURE AUDIT REPORT"))
 
             self.setFont("Helvetica", 6)
             self.setFillColor(colors.HexColor("#595959"))
@@ -120,314 +120,288 @@ class VulnerabilityNumberedCanvas(NumberedCanvas):
 
         self.setFont("Helvetica", 7.5)
         self.setFillColor(colors.HexColor("#595959"))
-        self.drawString(36, 20, "Confidential | SNS Square")
+        self.drawString(36, 20, getattr(self, "running_footer", "Confidential | SNS Square"))
         page_text = f"Page {self._pageNumber} of {page_count}"
         self.drawRightString(576, 20, page_text)
         self.restoreState()
 
 
+class ComplianceNumberedCanvas(VulnerabilityNumberedCanvas):
+    """SNS Square Corporate styled canvas for Change Management & Continuous Monitoring compliance reports."""
+    running_header = "CHANGE MANAGEMENT & CONTINUOUS MONITORING COMPLIANCE REPORT"
+    running_footer = "Confidential | SNS Square"
+    current_report_id = "REP-GITH"
+
+
 
 def generate_compliance_report_pdf(report: Dict[str, Any]) -> bytes:
-    """Generate a clean, beautiful, auditor-ready PDF matching the UI design."""
+    """
+    Generate an executive, publication-grade, auditor-ready Change Management & Continuous Monitoring PDF report.
+    Adheres strictly to SNS Square corporate identity: spacious layout,
+    comfortable typography, zero unformatted system identifiers, and elegant 3-page pagination.
+    """
     buffer = io.BytesIO()
     doc = SimpleDocTemplate(
         buffer,
         pagesize=letter,
         leftMargin=36,
         rightMargin=36,
-        topMargin=32,
+        topMargin=52,
         bottomMargin=38
     )
 
-    # Core Design Tokens matching the Web UI
-    c_primary = colors.HexColor("#24262B")      # Main dark slate text
-    c_muted = colors.HexColor("#666A73")        # Medium muted slate
-    c_light = colors.HexColor("#8B8F98")        # Subtitle light gray
-    c_border = colors.HexColor("#E8E9ED")       # Card and table borders
-    c_bg_card = colors.HexColor("#FAFAFB")      # Card background
-    c_bg_head = colors.HexColor("#FAFAFB")      # Table header background
-    c_blue = colors.HexColor("#5876D8")         # UI Primary blue
-    c_blue_bg = colors.HexColor("#EEF2FF")      # Light blue pill bg
-    c_blue_border = colors.HexColor("#D5E0FC")  # Light blue border
-    c_blue_text = colors.HexColor("#4338CA")    # Blue pill text
-
-    # Compliance status colors
-    c_pass = colors.HexColor("#3FA76C")         # Green
-    c_pass_bg = colors.HexColor("#EAF7EF")
-    c_pass_border = colors.HexColor("#C6EBD4")
-
-    c_fail = colors.HexColor("#D96B6B")         # Red / Coral
-    c_fail_bg = colors.HexColor("#FDEEEE")
-    c_fail_border = colors.HexColor("#F9CACA")
-
+    # Core Design Tokens matching SNS Square Corporate Identity
+    c_primary = colors.HexColor("#1F497D")      # SNS Square Royal Navy Blue
+    c_slate = colors.HexColor("#1A1A1A")        # Clean Dark Text
+    c_muted = colors.HexColor("#595959")        # Secondary Muted Text
+    c_light = colors.HexColor("#666666")        # Subtitle Light Gray
+    c_border = colors.HexColor("#D1D5DB")       # Subtle Card and Table Border
+    c_bg_card = colors.HexColor("#F8FAFC")      # Card Background
+    c_bg_head = colors.HexColor("#F1F5F9")      # Table Header Background
+    c_pass = colors.HexColor("#16A34A")         # Green
+    c_pass_bg = colors.HexColor("#DCFCE7")
+    c_pass_border = colors.HexColor("#BBF7D0")
+    c_fail = colors.HexColor("#DC2626")         # Red
+    c_fail_bg = colors.HexColor("#FEE2E2")
+    c_fail_border = colors.HexColor("#FECACA")
     c_warn = colors.HexColor("#D97706")         # Amber
-    c_warn_bg = colors.HexColor("#FFF7E6")
-    c_warn_border = colors.HexColor("#FFE7BA")
+    c_warn_bg = colors.HexColor("#FEF3C7")
+    c_warn_border = colors.HexColor("#FDE68A")
 
-    # Typography Styles
+    # Unified Typography Hierarchy (Helvetica / Helvetica-Bold)
     style_title = ParagraphStyle(
-        'MainTitle',
+        'CTitle',
         fontName='Helvetica-Bold',
-        fontSize=12.5,
-        leading=15,
+        fontSize=15,
+        leading=18,
         textColor=c_primary,
-        spaceAfter=1
+        spaceAfter=2
     )
-
-    style_sys_line = ParagraphStyle(
-        'SysLine',
+    style_subtitle = ParagraphStyle(
+        'CSubTitle',
         fontName='Helvetica',
+        fontSize=8.5,
+        leading=11,
+        textColor=c_light,
+        spaceAfter=4
+    )
+    style_section_title = ParagraphStyle(
+        'CSecTitle',
+        fontName='Helvetica-Bold',
+        fontSize=9.8,
+        leading=12.8,
+        textColor=c_primary,
+        spaceAfter=2
+    )
+    style_section_tag = ParagraphStyle(
+        'CSecTag',
+        fontName='Helvetica-Bold',
         fontSize=7.2,
         leading=9.5,
+        alignment=2,
         textColor=c_muted
     )
-
-    style_section_title = ParagraphStyle(
-        'SecTitle',
-        fontName='Helvetica-Bold',
-        fontSize=8,
-        leading=10,
-        textColor=c_primary
-    )
-
-    style_section_tag = ParagraphStyle(
-        'SecTag',
-        fontName='Helvetica-Bold',
-        fontSize=6.8,
-        leading=9,
-        alignment=2
-    )
-
     style_th = ParagraphStyle(
-        'Th',
+        'CTh',
         fontName='Helvetica-Bold',
-        fontSize=6,
-        leading=7.5,
-        textColor=c_muted
+        fontSize=7.4,
+        leading=9.5,
+        textColor=c_primary
     )
-
+    style_th_center = ParagraphStyle(
+        'CThC',
+        fontName='Helvetica-Bold',
+        fontSize=7.4,
+        leading=9.5,
+        alignment=1,
+        textColor=c_primary
+    )
     style_cell = ParagraphStyle(
-        'Cell',
+        'CCell',
         fontName='Helvetica',
-        fontSize=6.5,
-        leading=8.2,
-        textColor=c_primary
+        fontSize=7.5,
+        leading=9.8,
+        textColor=c_slate
     )
-
     style_cell_bold = ParagraphStyle(
-        'CellBold',
+        'CCellBold',
         fontName='Helvetica-Bold',
-        fontSize=6.5,
-        leading=8.2,
-        textColor=c_primary
+        fontSize=7.5,
+        leading=9.8,
+        textColor=c_slate
     )
-
+    style_cell_center = ParagraphStyle(
+        'CCellC',
+        fontName='Helvetica',
+        fontSize=7.5,
+        leading=9.8,
+        alignment=1,
+        textColor=c_slate
+    )
     style_cell_mono = ParagraphStyle(
-        'CellMono',
+        'CCellMono',
         fontName='Helvetica',
-        fontSize=6.2,
-        leading=8,
-        textColor=c_primary
+        fontSize=7.0,
+        leading=9.2,
+        textColor=c_slate
     )
-
     style_cell_muted = ParagraphStyle(
-        'CellMuted',
+        'CCellMuted',
         fontName='Helvetica',
-        fontSize=6.2,
-        leading=8,
+        fontSize=7.0,
+        leading=9.2,
         textColor=c_muted
     )
 
     story = []
 
-    # =========================================================================
-    # PAGE 1: HEADER, SCORECARD, BRANCH PROTECTION, PEER REVIEW / SOD
-    # =========================================================================
-
+    # Extract clean report values
+    report_id = report.get("report_id", "REP-GITH-001")
+    gen_date = report.get("generated_date_formatted", datetime.now(UTC).strftime("%B %d, %Y • %H:%M UTC"))
     sys_info = report.get("system", {})
-    scorecard = report.get("scorecard", {})
-    score_pct = float(scorecard.get("compliance_score", 0.0))
-    passing_controls = scorecard.get("passing_controls", 0)
-    failing_controls = scorecard.get("failing_controls", 0)
-    pending_controls = scorecard.get("pending_controls", 0)
-    total_controls = scorecard.get("total_controls", 15)
-    open_findings = scorecard.get("open_findings", 0)
-
-    # Score color logic matching UI
-    if score_pct >= 80:
-        score_hex = "#3FA76C"
-    elif score_pct >= 50:
-        score_hex = "#D97706"
-    else:
-        score_hex = "#D96B6B"
-
-    # 1. Top Badges & Reference Row
-    top_badge_data = [
-        [
-            Paragraph("<font color='#4338CA' size=6.5><b>OFFICIAL AUDIT EVIDENCE RECORD</b></font>", ParagraphStyle('P1', leading=8)),
-            Paragraph(
-                f"<font color='#24262B'><b>{report.get('report_id', 'REF-001')}</b></font><br/>"
-                f"<font color='#8B8F98' size=6>{report.get('generated_date_formatted', datetime.now(UTC).strftime('%B %d, %Y • %H:%M UTC'))}</font><br/>"
-                f"<font color='#3FA76C' size=6><b>Active Continuous Enforced</b></font>",
-                ParagraphStyle('P2', alignment=2, leading=8)
-            )
-        ]
-    ]
-    t_top = Table(top_badge_data, colWidths=[200, 340])
-    t_top.setStyle(TableStyle([
-        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 0),
-        ('TOPPADDING', (0, 0), (-1, -1), 0),
-        ('LEFTPADDING', (0, 0), (-1, -1), 0),
-        ('RIGHTPADDING', (0, 0), (-1, -1), 0),
-    ]))
-    story.append(t_top)
-    story.append(Spacer(1, 3))
-
-    # 2. Main Title
-    story.append(Paragraph("CHANGE MANAGEMENT & CONTINUOUS MONITORING COMPLIANCE REPORT", style_title))
-
-    # Subtitle line
+    target_name = sys_info.get("name", "Target System")
+    system_id = sys_info.get("id", "N/A")
     scope_cnt = sys_info.get("monitored_scope_count", 2)
     scope_word = "Monitored Repositories" if sys_info.get("scope_type") != "projects" else "Monitored Projects"
-    story.append(Paragraph(
-        f"<b>Target System:</b> {sys_info.get('name', 'N/A')} <font color='#8B8F98'>({sys_info.get('id', 'N/A')})</font> • <b>{scope_cnt} {scope_word}</b>",
-        style_sys_line
-    ))
-    story.append(Spacer(1, 5))
 
-    # 3. Applicable Regulatory Frameworks (Pill Badges)
-    frameworks = report.get("target_frameworks", [
-        "SOC 2 Type II (CC8.1)",
-        "ISO/IEC 27001:2022 (A.12.1.2)",
-        "NIST SP 800-53 Rev. 5 (CM-3)",
-        "Sarbanes-Oxley (SOX 404 ITGC)"
-    ])
-    fw_cells = []
-    for fw in frameworks[:4]:
-        fw_cells.append(Paragraph(f"<font color='#4F535C' size=6><b>{fw}</b></font>", ParagraphStyle('Fw', alignment=1, leading=8)))
-    t_fw = Table([fw_cells], colWidths=[130, 140, 140, 130])
-    t_fw.setStyle(TableStyle([
+    scorecard = report.get("scorecard", {})
+    score_pct = float(scorecard.get("compliance_score", 0.0))
+    passing_controls = int(scorecard.get("passing_controls", 0))
+    failing_controls = int(scorecard.get("failing_controls", 0))
+    pending_controls = int(scorecard.get("pending_controls", 0))
+    total_controls = int(scorecard.get("total_controls", 15))
+    total_changes = int(scorecard.get("total_changes_evaluated", 0))
+    evidence_count = int(scorecard.get("total_evidence_artifacts", 0))
+    open_findings = int(scorecard.get("open_findings", 0))
+
+    # Gate policy status
+    gate_is_pass = (failing_controls == 0 and pending_controls == 0)
+    gate_verdict = "COMPLIANT" if gate_is_pass else ("PENDING" if failing_controls == 0 else "BLOCKED")
+    gate_color = "#16A34A" if gate_is_pass else ("#D97706" if failing_controls == 0 else "#DC2626")
+
+    # Set dynamic report ID on canvas
+    ComplianceNumberedCanvas.current_report_id = report_id
+    ComplianceNumberedCanvas.running_header = "CHANGE MANAGEMENT & CONTINUOUS MONITORING COMPLIANCE REPORT"
+
+    # =========================================================================
+    # PAGE 1: EXECUTIVE CHANGE MANAGEMENT DASHBOARD
+    # =========================================================================
+
+    # 1. Main Document Title & Subtitle matching SNS Square Corporate Template
+    story.append(Paragraph("CHANGE MANAGEMENT & CONTINUOUS MONITORING COMPLIANCE REPORT", style_title))
+    story.append(Paragraph("Executive Governance, Continuous Change Management & Automated Control Attestation", style_subtitle))
+    story.append(Spacer(1, 4))
+
+    # 2. Corporate Metadata Card (clean 2-column layout matching vulnerability template)
+    meta_table_data = [
+        [
+            Paragraph(f"<font color='#595959'><b>Target System:</b></font> <b>{target_name}</b>", style_cell),
+            Paragraph(f"<font color='#595959'><b>Monitored Scope:</b></font> <b>{scope_cnt} {scope_word}</b> (Fleet-Wide)", style_cell),
+        ],
+        [
+            Paragraph(f"<font color='#595959'><b>Prepared by:</b></font> Compliance & Trust Team", style_cell),
+            Paragraph(f"<font color='#595959'><b>Product & Service:</b></font> Change Management & Continuous Assurance", style_cell),
+        ],
+        [
+            Paragraph(f"<font color='#595959'><b>Audit Reference:</b></font> <font color='#1F497D'><b>{report_id}</b></font>", style_cell),
+            Paragraph(f"<font color='#595959'><b>Audit Date:</b></font> {gen_date} (Evaluation: Real-Time)", style_cell),
+        ],
+    ]
+    t_meta = Table(meta_table_data, colWidths=[270, 270])
+    t_meta.setStyle(TableStyle([
         ('BACKGROUND', (0, 0), (-1, -1), c_bg_card),
-        ('BOX', (0, 0), (-1, -1), 0.5, c_border),
+        ('BOX', (0, 0), (-1, -1), 0.75, c_border),
         ('INNERGRID', (0, 0), (-1, -1), 0.5, c_border),
-        ('TOPPADDING', (0, 0), (-1, -1), 2.5),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 2.5),
-        ('LEFTPADDING', (0, 0), (-1, -1), 4),
-        ('RIGHTPADDING', (0, 0), (-1, -1), 4),
+        ('TOPPADDING', (0, 0), (-1, -1), 4),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+        ('LEFTPADDING', (0, 0), (-1, -1), 7),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 7),
         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
         ('ROUNDEDCORNERS', [4, 4, 4, 4]),
     ]))
-    story.append(t_fw)
-    story.append(Spacer(1, 7))
-
-    # 4. Executive Scorecard Section
-    scorecard_header = [
-        [
-            Paragraph("<b>EXECUTIVE SCORECARD</b>", style_section_title),
-            Paragraph(f"<font color='#8B8F98' size=6.5><b>{passing_controls} PASS • {failing_controls} FAIL • {pending_controls} PENDING</b></font>", style_section_tag)
-        ]
-    ]
-    t_sc_hdr = Table(scorecard_header, colWidths=[380, 160])
-    t_sc_hdr.setStyle(TableStyle([
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
-        ('TOPPADDING', (0, 0), (-1, -1), 0),
-        ('LEFTPADDING', (0, 0), (-1, -1), 0),
-        ('RIGHTPADDING', (0, 0), (-1, -1), 0),
-    ]))
-    story.append(t_sc_hdr)
-
-    # 4 Scorecard Cards (Proper leading prevents any overlapping text)
-    findings_hex = "#3FA76C" if open_findings == 0 else "#D97706"
-    card1 = Paragraph(
-        f"<font size=5.5 color='#666A73'><b>COMPLIANCE SCORE</b></font><br/>"
-        f"<font size=16 color='{score_hex}'><b>{score_pct}%</b></font><br/>"
-        f"<font size=5.5 color='#666A73'>{passing_controls} of {total_controls} Controls Passing</font>",
-        ParagraphStyle('SC1', alignment=1, leading=15)
-    )
-    card2 = Paragraph(
-        f"<font size=5.5 color='#666A73'><b>CHANGES SCANNED</b></font><br/>"
-        f"<font size=16 color='#24262B'><b>{scorecard.get('total_changes_evaluated', 0):,}</b></font><br/>"
-        f"<font size=5.5 color='#666A73'>Commits, PRs & Deployments</font>",
-        ParagraphStyle('SC2', alignment=1, leading=15)
-    )
-    card3 = Paragraph(
-        f"<font size=5.5 color='#666A73'><b>EVIDENCE ARTIFACTS</b></font><br/>"
-        f"<font size=16 color='#24262B'><b>{scorecard.get('total_evidence_artifacts', 0):,}</b></font><br/>"
-        f"<font size=5.5 color='#666A73'>Cryptographically Signed</font>",
-        ParagraphStyle('SC3', alignment=1, leading=15)
-    )
-    card4 = Paragraph(
-        f"<font size=5.5 color='#666A73'><b>OPEN AUDIT FINDINGS</b></font><br/>"
-        f"<font size=16 color='{findings_hex}'><b>{open_findings}</b></font><br/>"
-        f"<font size=5.5 color='#666A73'>{failing_controls + pending_controls} Failing / Pending Controls</font>",
-        ParagraphStyle('SC4', alignment=1, leading=15)
-    )
-
-    sc_row = [[card1, "", card2, "", card3, "", card4]]
-    t_cards = Table(sc_row, colWidths=[126, 12, 126, 12, 126, 12, 126])
-    t_cards.setStyle(TableStyle([
-        # Card 1
-        ('BACKGROUND', (0, 0), (0, 0), c_bg_card),
-        ('BOX', (0, 0), (0, 0), 0.75, c_border),
-        ('ROUNDEDCORNERS', [5, 5, 5, 5]),
-        ('TOPPADDING', (0, 0), (0, 0), 4),
-        ('BOTTOMPADDING', (0, 0), (0, 0), 4),
-        # Card 2
-        ('BACKGROUND', (2, 0), (2, 0), c_bg_card),
-        ('BOX', (2, 0), (2, 0), 0.75, c_border),
-        ('ROUNDEDCORNERS', [5, 5, 5, 5]),
-        ('TOPPADDING', (2, 0), (2, 0), 4),
-        ('BOTTOMPADDING', (2, 0), (2, 0), 4),
-        # Card 3
-        ('BACKGROUND', (4, 0), (4, 0), c_bg_card),
-        ('BOX', (4, 0), (4, 0), 0.75, c_border),
-        ('ROUNDEDCORNERS', [5, 5, 5, 5]),
-        ('TOPPADDING', (4, 0), (4, 0), 4),
-        ('BOTTOMPADDING', (4, 0), (4, 0), 4),
-        # Card 4
-        ('BACKGROUND', (6, 0), (6, 0), c_bg_card),
-        ('BOX', (6, 0), (6, 0), 0.75, c_border),
-        ('ROUNDEDCORNERS', [5, 5, 5, 5]),
-        ('TOPPADDING', (6, 0), (6, 0), 4),
-        ('BOTTOMPADDING', (6, 0), (6, 0), 4),
-        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-    ]))
-    story.append(t_cards)
-    story.append(Spacer(1, 5))
-
-    # 5. Executive Compliance Declaration Callout Box
-    exec_stmt = report.get("executive_statement", "Automated continuous compliance evaluation active.")
-    callout_bg = colors.HexColor("#FFFDF7") if score_pct < 80 else colors.HexColor("#EEF2FF")
-    callout_border = colors.HexColor("#FFE7BA") if score_pct < 80 else colors.HexColor("#D5E0FC")
-    callout_title_color = "#1E3A8A"
-    callout_text_color = "#422006" if score_pct < 80 else "#374151"
-
-    decl_content = Paragraph(
-        f"<font color='{callout_title_color}' size=7><b>Executive Compliance Declaration:</b></font><br/>"
-        f"<font color='{callout_text_color}' size=6.5>{exec_stmt}</font>",
-        ParagraphStyle('ExecDecl', leading=8.5)
-    )
-    t_decl = Table([[decl_content]], colWidths=[540])
-    t_decl.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (-1, -1), callout_bg),
-        ('BOX', (0, 0), (-1, -1), 0.75, callout_border),
-        ('ROUNDEDCORNERS', [5, 5, 5, 5]),
-        ('TOPPADDING', (0, 0), (-1, -1), 4),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
-        ('LEFTPADDING', (0, 0), (-1, -1), 6),
-        ('RIGHTPADDING', (0, 0), (-1, -1), 6),
-    ]))
-    story.append(t_decl)
+    story.append(t_meta)
     story.append(Spacer(1, 6))
 
-    # 6. Section 1: Monitored Repositories & Branch Protection Matrix (CM-015)
+    # 3. Compliance Policy Gate Status Banner
+    if gate_is_pass:
+        gate_banner_html = (
+            f"<font color='#16A34A' size=9><b>✔ COMPLIANCE POLICY GATE PASSED • PRODUCTION RELEASE AUTHORIZED</b></font><br/>"
+            f"<font color='#1A1A1A' size=7.8>All 15 automated change management controls, peer review segregation, test gates, and deployment immutability are fully satisfied.</font>"
+        )
+        gate_box_bg = c_pass_bg
+        gate_box_border = c_pass_border
+    else:
+        gate_banner_html = (
+            f"<font color='#DC2626' size=9><b>❌ COMPLIANCE POLICY GATE BLOCKED • REMEDIATION REQUIRED</b></font><br/>"
+            f"<font color='#1A1A1A' size=7.8>Deployment is blocked by change management governance: <b>{failing_controls} Failing</b> and <b>{pending_controls} Pending</b> control areas require remediation prior to audit sign-off.</font>"
+        )
+        gate_box_bg = c_fail_bg
+        gate_box_border = c_fail_border
+
+    t_gate = Table([[Paragraph(gate_banner_html, style_cell)]], colWidths=[540])
+    t_gate.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, -1), gate_box_bg),
+        ('BOX', (0, 0), (-1, -1), 1, gate_box_border),
+        ('TOPPADDING', (0, 0), (-1, -1), 5),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
+        ('LEFTPADDING', (0, 0), (-1, -1), 8),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 8),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('ROUNDEDCORNERS', [4, 4, 4, 4]),
+    ]))
+    story.append(t_gate)
+    story.append(Spacer(1, 7))
+
+    # 4. Executive Scorecard (4 Spacious Cards)
+    score_hex = "#16A34A" if score_pct >= 80 else ("#D97706" if score_pct >= 50 else "#DC2626")
+    card1 = Paragraph(
+        f"<font size=7 color='#595959'><b>COMPLIANCE RATE</b></font><br/>"
+        f"<font size=19 color='{score_hex}'><b>{score_pct:.1f}%</b></font><br/>"
+        f"<font size=6.8 color='#595959'>{passing_controls} of {total_controls} Controls Passing</font>",
+        ParagraphStyle('CSC1', alignment=1, leading=16)
+    )
+    card2 = Paragraph(
+        f"<font size=7 color='#595959'><b>MONITORED CHANGES</b></font><br/>"
+        f"<font size=19 color='#1F497D'><b>{total_changes:,}</b></font><br/>"
+        f"<font size=6.8 color='#595959'>Commits, PRs & Deployments</font>",
+        ParagraphStyle('CSC2', alignment=1, leading=16)
+    )
+    card3 = Paragraph(
+        f"<font size=7 color='#595959'><b>EVIDENCE ARTIFACTS</b></font><br/>"
+        f"<font size=19 color='#1F497D'><b>{evidence_count:,}</b></font><br/>"
+        f"<font size=6.8 color='#595959'>Cryptographically Signed</font>",
+        ParagraphStyle('CSC3', alignment=1, leading=16)
+    )
+    gate_sub = "0 Violations Pending" if gate_is_pass else f"{failing_controls + pending_controls} Failing / Pending Controls"
+    card4 = Paragraph(
+        f"<font size=7 color='#595959'><b>POLICY GATE</b></font><br/>"
+        f"<font size=17 color='{gate_color}'><b>{gate_verdict}</b></font><br/>"
+        f"<font size=6.8 color='#595959'>{gate_sub}</font>",
+        ParagraphStyle('CSC4', alignment=1, leading=16)
+    )
+
+    t_cards = Table([[card1, card2, card3, card4]], colWidths=[130, 140, 140, 130])
+    t_cards.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, -1), c_bg_card),
+        ('BOX', (0, 0), (-1, -1), 0.75, c_border),
+        ('INNERGRID', (0, 0), (-1, -1), 0.5, c_border),
+        ('TOPPADDING', (0, 0), (-1, -1), 5),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
+        ('LEFTPADDING', (0, 0), (-1, -1), 4),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 4),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('ROUNDEDCORNERS', [5, 5, 5, 5]),
+    ]))
+    story.append(t_cards)
+    story.append(Spacer(1, 7))
+
+    # 5. Section 1: Monitored Repositories & Branch Protection Matrix (CM-015)
     branch_matrix = report.get("branch_protection_matrix", [])
-    all_branch_ok = all(b.get("status") == "COMPLIANT" for b in branch_matrix)
+    all_branch_ok = all(b.get("status") == "COMPLIANT" for b in branch_matrix) if branch_matrix else True
     branch_tag_text = (
-        "<font color='#3FA76C'><b>All Default Targets Enforced</b></font>"
+        "<font color='#16A34A'><b>All Default Targets Enforced</b></font>"
         if all_branch_ok else
-        "<font color='#D96B6B'><b>Policy Exceptions Detected</b></font>"
+        "<font color='#DC2626'><b>Policy Exceptions Detected</b></font>"
     )
 
     sec1_hdr = [
@@ -438,12 +412,13 @@ def generate_compliance_report_pdf(report: Dict[str, Any]) -> bytes:
     ]
     t_s1_hdr = Table(sec1_hdr, colWidths=[380, 160])
     t_s1_hdr.setStyle(TableStyle([
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 1),
         ('TOPPADDING', (0, 0), (-1, -1), 0),
         ('LEFTPADDING', (0, 0), (-1, -1), 0),
         ('RIGHTPADDING', (0, 0), (-1, -1), 0),
     ]))
     story.append(t_s1_hdr)
+    story.append(Spacer(1, 1))
 
     b_rows = [
         [
@@ -451,68 +426,68 @@ def generate_compliance_report_pdf(report: Dict[str, Any]) -> bytes:
             Paragraph("BRANCH", style_th),
             Paragraph("PR REVIEWS", style_th),
             Paragraph("MIN APPROVALS", style_th),
-            Paragraph("FORCE PUSH BLOCKED", style_th),
-            Paragraph("ADMIN BYPASS BLOCKED", style_th),
-            Paragraph("GATE STATUS", style_th),
+            Paragraph("FORCE PUSH", style_th),
+            Paragraph("ADMIN BYPASS", style_th),
+            Paragraph("GATE STATUS", style_th_center),
         ]
     ]
-    for b in branch_matrix[:5]:
+    for b in branch_matrix[:3]:
         is_compliant = (b.get("status") == "COMPLIANT")
         admin_bypass_blocked = b.get("admin_bypass_blocked", True)
 
         repo_cell = Paragraph(f"<b>{b.get('repo_name', 'N/A')}</b>", style_cell_bold)
-        branch_cell = Paragraph(f"<font color='#5876D8'>{b.get('default_branch', 'main')}</font>", style_cell_mono)
-        pr_rev_cell = Paragraph("<font color='#3FA76C'><b>✓ Enforced</b></font>", style_cell)
+        branch_cell = Paragraph(f"<font color='#1F497D'>{b.get('default_branch', 'main')}</font>", style_cell_mono)
+        pr_rev_cell = Paragraph("<font color='#16A34A'><b>✓ Enforced</b></font>", style_cell)
         min_app_cell = Paragraph("1 Required", style_cell)
-        force_push_cell = Paragraph("<font color='#3FA76C'><b>✓ Blocked</b></font>", style_cell)
+        force_push_cell = Paragraph("<font color='#16A34A'><b>✓ Blocked</b></font>", style_cell)
 
         if admin_bypass_blocked:
-            admin_cell = Paragraph("<font color='#3FA76C'><b>✓ Restricted</b></font>", style_cell)
+            admin_cell = Paragraph("<font color='#16A34A'><b>✓ Restricted</b></font>", style_cell)
         else:
-            admin_cell = Paragraph("<font color='#D96B6B'><b>⚠ Bypass Detected</b></font>", style_cell)
+            admin_cell = Paragraph("<font color='#DC2626'><b>⚠ Bypass Detected</b></font>", style_cell)
 
         if is_compliant:
-            status_cell = Paragraph("<font color='#3FA76C'><b>COMPLIANT</b></font>", style_cell_bold)
+            status_cell = Paragraph("<font color='#16A34A'><b>COMPLIANT</b></font>", style_cell_center)
         else:
-            status_cell = Paragraph("<font color='#D96B6B'><b>NON-COMPLIANT</b></font>", style_cell_bold)
+            status_cell = Paragraph("<font color='#DC2626'><b>NON-COMPLIANT</b></font>", style_cell_center)
 
         b_rows.append([
             repo_cell, branch_cell, pr_rev_cell, min_app_cell, force_push_cell, admin_cell, status_cell
         ])
 
-    # Widths balanced to prevent single-letter wrapping (e.g. "NON-COMPLIANT" on 1 line)
-    t_b = Table(b_rows, colWidths=[160, 40, 55, 58, 65, 80, 82])
+    t_b = Table(b_rows, colWidths=[165, 45, 60, 60, 70, 70, 70])
     t_b.setStyle(TableStyle([
         ('BACKGROUND', (0, 0), (-1, 0), c_bg_head),
-        ('BOX', (0, 0), (-1, -1), 0.5, c_border),
+        ('BACKGROUND', (0, 1), (-1, -1), colors.white),
+        ('BOX', (0, 0), (-1, -1), 0.75, c_border),
         ('INNERGRID', (0, 0), (-1, -1), 0.5, c_border),
         ('TOPPADDING', (0, 0), (-1, -1), 3),
         ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
         ('LEFTPADDING', (0, 0), (-1, -1), 4),
         ('RIGHTPADDING', (0, 0), (-1, -1), 4),
-        ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, c_bg_card]),
         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
         ('ROUNDEDCORNERS', [4, 4, 4, 4]),
     ]))
     story.append(t_b)
     story.append(Spacer(1, 6))
 
-    # 7. Section 2: Peer Review & Segregation of Duties (CM-001, CM-003, CM-004)
+    # 6. Section 2: Peer Review & Segregation of Duties (CM-001, CM-003, CM-004)
     prs = report.get("peer_review_audits", [])
     sec2_hdr = [
         [
             Paragraph("<b>2. PEER REVIEW & SEGREGATION OF DUTIES (CM-001, CM-003, CM-004)</b>", style_section_title),
-            Paragraph(f"<font color='#8B8F98' size=6.5><b>Sample Size: {len(prs)} Changes</b></font>", style_section_tag)
+            Paragraph(f"<font color='#595959' size=7.2>Sample Size: {len(prs)} Changes</font>", style_section_tag)
         ]
     ]
     t_s2_hdr = Table(sec2_hdr, colWidths=[380, 160])
     t_s2_hdr.setStyle(TableStyle([
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 1),
         ('TOPPADDING', (0, 0), (-1, -1), 0),
         ('LEFTPADDING', (0, 0), (-1, -1), 0),
         ('RIGHTPADDING', (0, 0), (-1, -1), 0),
     ]))
     story.append(t_s2_hdr)
+    story.append(Spacer(1, 1))
 
     pr_rows = [
         [
@@ -521,57 +496,76 @@ def generate_compliance_report_pdf(report: Dict[str, Any]) -> bytes:
             Paragraph("AUTHOR", style_th),
             Paragraph("EVALUATED DATE", style_th),
             Paragraph("SEGREGATION OF DUTIES", style_th),
-            Paragraph("AUDIT ASSESSMENT", style_th),
+            Paragraph("AUDIT ASSESSMENT", style_th_center),
         ]
     ]
-    for pr in prs[:6]:
+    for pr in prs[:5]:
         sod_ok = pr.get("sod_verified", True)
         flag = pr.get("finding_flag", "Verified")
         is_direct = ("DIRECT" in flag.upper() or "UNAPPROVED" in flag.upper())
 
-        pr_title = f"{pr.get('pr_number', 'N/A')} {pr.get('title', 'N/A')}"[:38]
+        pr_title = f"{pr.get('pr_number', 'N/A')} {pr.get('title', 'N/A')}"[:35]
         repo_clean = pr.get("repo_name", "N/A")
 
-        # Format evaluated date cleanly
         raw_date = pr.get("created_at", "N/A")
-        if "T" in raw_date:
-            clean_date = raw_date.replace("T", " ")[:16]
-        else:
-            clean_date = raw_date[:16]
+        clean_date = raw_date.replace("T", " ")[:16] if "T" in raw_date else raw_date[:16]
 
         if sod_ok:
-            sod_cell = Paragraph("<font color='#3FA76C'><b>✓ Verified (Author != Approver)</b></font>", style_cell)
+            sod_cell = Paragraph("<font color='#16A34A'><b>✓ Verified (Author != Approver)</b></font>", style_cell)
         else:
-            sod_cell = Paragraph("<font color='#D96B6B'><b>Single Author / Direct Merge</b></font>", style_cell_bold)
+            sod_cell = Paragraph("<font color='#DC2626'><b>Single Author / Direct Merge</b></font>", style_cell_bold)
 
         if is_direct:
-            assessment_cell = Paragraph("<font color='#D96B6B'><b>Direct Merge (No Approval)</b></font>", style_cell_bold)
+            assessment_cell = Paragraph("<font color='#DC2626'><b>Direct Merge</b></font>", style_cell_center)
         else:
-            assessment_cell = Paragraph("<font color='#D97706'><b>Peer Reviewed</b></font>", style_cell_bold)
+            assessment_cell = Paragraph("<font color='#16A34A'><b>Peer Reviewed</b></font>", style_cell_center)
 
         pr_rows.append([
             Paragraph(f"<b>{pr_title}</b>", style_cell_bold),
             Paragraph(repo_clean, style_cell_muted),
-            Paragraph(pr.get("author", "N/A")[:16], style_cell),
+            Paragraph(pr.get("author", "N/A")[:15], style_cell),
             Paragraph(clean_date, style_cell_mono),
             sod_cell,
             assessment_cell
         ])
 
-    t_pr = Table(pr_rows, colWidths=[105, 125, 65, 75, 90, 80])
+    t_pr = Table(pr_rows, colWidths=[120, 110, 65, 75, 100, 70])
     t_pr.setStyle(TableStyle([
         ('BACKGROUND', (0, 0), (-1, 0), c_bg_head),
-        ('BOX', (0, 0), (-1, -1), 0.5, c_border),
+        ('BACKGROUND', (0, 1), (-1, -1), colors.white),
+        ('BOX', (0, 0), (-1, -1), 0.75, c_border),
         ('INNERGRID', (0, 0), (-1, -1), 0.5, c_border),
         ('TOPPADDING', (0, 0), (-1, -1), 3),
         ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
         ('LEFTPADDING', (0, 0), (-1, -1), 4),
         ('RIGHTPADDING', (0, 0), (-1, -1), 4),
-        ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, c_bg_card]),
         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
         ('ROUNDEDCORNERS', [4, 4, 4, 4]),
     ]))
     story.append(t_pr)
+    story.append(Spacer(1, 6))
+
+    # 7. Applicable Regulatory Frameworks (Pill Badges at bottom of Page 1)
+    frameworks = report.get("target_frameworks", [
+        "SOC 2 Type II (CC8.1)",
+        "ISO/IEC 27001:2022 (A.12.1.2)",
+        "NIST SP 800-53 Rev. 5 (CM-3)",
+        "Sarbanes-Oxley (SOX 404 ITGC)"
+    ])
+    fw_cells = [Paragraph(f"<font color='#1F497D' size=7.2><b>{fw}</b></font>", ParagraphStyle('CFw', alignment=1, leading=9)) for fw in frameworks[:4]]
+    t_fw = Table([fw_cells], colWidths=[130, 140, 140, 130])
+    t_fw.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, -1), c_bg_card),
+        ('BOX', (0, 0), (-1, -1), 0.5, c_border),
+        ('INNERGRID', (0, 0), (-1, -1), 0.5, c_border),
+        ('TOPPADDING', (0, 0), (-1, -1), 3.5),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 3.5),
+        ('LEFTPADDING', (0, 0), (-1, -1), 4),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 4),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('ROUNDEDCORNERS', [4, 4, 4, 4]),
+    ]))
+    story.append(t_fw)
 
     # Clean PageBreak to Page 2
     story.append(PageBreak())
@@ -585,17 +579,18 @@ def generate_compliance_report_pdf(report: Dict[str, Any]) -> bytes:
     sec3_hdr = [
         [
             Paragraph("<b>3. AUTOMATED CI/CD TESTING VERIFICATION (CM-002)</b>", style_section_title),
-            Paragraph(f"<font color='#8B8F98' size=6.5><b>Sample Size: {len(ci_runs)} Runs</b></font>", style_section_tag)
+            Paragraph(f"<font color='#595959' size=7.2>Sample Size: {len(ci_runs)} Runs</font>", style_section_tag)
         ]
     ]
     t_s3_hdr = Table(sec3_hdr, colWidths=[380, 160])
     t_s3_hdr.setStyle(TableStyle([
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 1),
         ('TOPPADDING', (0, 0), (-1, -1), 0),
         ('LEFTPADDING', (0, 0), (-1, -1), 0),
         ('RIGHTPADDING', (0, 0), (-1, -1), 0),
     ]))
     story.append(t_s3_hdr)
+    story.append(Spacer(1, 1))
 
     ci_rows = [
         [
@@ -604,15 +599,15 @@ def generate_compliance_report_pdf(report: Dict[str, Any]) -> bytes:
             Paragraph("TEST SUITE SCOPE", style_th),
             Paragraph("EXECUTION TIME", style_th),
             Paragraph("EVIDENCE REF", style_th),
-            Paragraph("RESULT", style_th),
+            Paragraph("RESULT", style_th_center),
         ]
     ]
-    for ci in ci_runs[:5]:
+    for ci in ci_runs[:4]:
         ci_res = ci.get("result", "PASSED")
         is_pass = (ci_res == "PASSED")
         res_cell = Paragraph(
-            "<font color='#3FA76C'><b>✓ PASSED</b></font>" if is_pass else "<font color='#D96B6B'><b>✗ FAILED</b></font>",
-            style_cell_bold
+            "<font color='#16A34A'><b>✓ PASSED</b></font>" if is_pass else "<font color='#DC2626'><b>✗ FAILED</b></font>",
+            style_cell_center
         )
         ci_rows.append([
             Paragraph(f"<b>{ci.get('pipeline_id', 'N/A')}</b>", style_cell_bold),
@@ -622,16 +617,16 @@ def generate_compliance_report_pdf(report: Dict[str, Any]) -> bytes:
             Paragraph(ci.get("evidence_id", "N/A"), style_cell_mono),
             res_cell,
         ])
-    t_ci = Table(ci_rows, colWidths=[90, 65, 115, 95, 110, 65])
+    t_ci = Table(ci_rows, colWidths=[90, 65, 120, 95, 105, 65])
     t_ci.setStyle(TableStyle([
         ('BACKGROUND', (0, 0), (-1, 0), c_bg_head),
-        ('BOX', (0, 0), (-1, -1), 0.5, c_border),
+        ('BACKGROUND', (0, 1), (-1, -1), colors.white),
+        ('BOX', (0, 0), (-1, -1), 0.75, c_border),
         ('INNERGRID', (0, 0), (-1, -1), 0.5, c_border),
         ('TOPPADDING', (0, 0), (-1, -1), 3),
         ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
         ('LEFTPADDING', (0, 0), (-1, -1), 4),
         ('RIGHTPADDING', (0, 0), (-1, -1), 4),
-        ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, c_bg_card]),
         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
         ('ROUNDEDCORNERS', [4, 4, 4, 4]),
     ]))
@@ -643,17 +638,18 @@ def generate_compliance_report_pdf(report: Dict[str, Any]) -> bytes:
     sec4_hdr = [
         [
             Paragraph("<b>4. PRODUCTION DEPLOYMENT INGRESS & TESTED SHA IMMUTABILITY (CM-005)</b>", style_section_title),
-            Paragraph("<font color='#3FA76C' size=6.5><b>100% SHA Match Enforced</b></font>", style_section_tag)
+            Paragraph("<font color='#16A34A' size=7.2><b>100% SHA Match Enforced</b></font>", style_section_tag)
         ]
     ]
     t_s4_hdr = Table(sec4_hdr, colWidths=[380, 160])
     t_s4_hdr.setStyle(TableStyle([
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 1),
         ('TOPPADDING', (0, 0), (-1, -1), 0),
         ('LEFTPADDING', (0, 0), (-1, -1), 0),
         ('RIGHTPADDING', (0, 0), (-1, -1), 0),
     ]))
     story.append(t_s4_hdr)
+    story.append(Spacer(1, 1))
 
     dep_rows = [
         [
@@ -662,28 +658,28 @@ def generate_compliance_report_pdf(report: Dict[str, Any]) -> bytes:
             Paragraph("ENVIRONMENT", style_th),
             Paragraph("DEPLOYMENT TIME", style_th),
             Paragraph("EVIDENCE ID", style_th),
-            Paragraph("TRACEABILITY", style_th),
+            Paragraph("TRACEABILITY", style_th_center),
         ]
     ]
-    for dep in deps[:4]:
+    for dep in deps[:3]:
         dep_rows.append([
             Paragraph(f"<b>{dep.get('deployment_id', 'N/A')}</b>", style_cell_bold),
             Paragraph(dep.get("commit_sha", "N/A"), style_cell_mono),
             Paragraph(dep.get("environment", "Production"), style_cell),
             Paragraph(dep.get("deployed_at", "N/A"), style_cell_mono),
             Paragraph(dep.get("evidence_id", "N/A"), style_cell_mono),
-            Paragraph("<font color='#3FA76C'><b>✓ IMMUTABLE</b></font>", style_cell_bold),
+            Paragraph("<font color='#16A34A'><b>✓ IMMUTABLE</b></font>", style_cell_center),
         ])
-    t_dep = Table(dep_rows, colWidths=[85, 75, 80, 95, 110, 95])
+    t_dep = Table(dep_rows, colWidths=[90, 75, 80, 95, 105, 95])
     t_dep.setStyle(TableStyle([
         ('BACKGROUND', (0, 0), (-1, 0), c_bg_head),
-        ('BOX', (0, 0), (-1, -1), 0.5, c_border),
+        ('BACKGROUND', (0, 1), (-1, -1), colors.white),
+        ('BOX', (0, 0), (-1, -1), 0.75, c_border),
         ('INNERGRID', (0, 0), (-1, -1), 0.5, c_border),
         ('TOPPADDING', (0, 0), (-1, -1), 3),
         ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
         ('LEFTPADDING', (0, 0), (-1, -1), 4),
         ('RIGHTPADDING', (0, 0), (-1, -1), 4),
-        ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, c_bg_card]),
         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
         ('ROUNDEDCORNERS', [4, 4, 4, 4]),
     ]))
@@ -696,26 +692,27 @@ def generate_compliance_report_pdf(report: Dict[str, Any]) -> bytes:
         sec5_hdr = [
             [
                 Paragraph("<b>5. CONTINUOUS CONTROL MONITORING MATRIX (ALL 15 CONTROLS)</b>", style_section_title),
-                Paragraph("<font color='#8B8F98' size=6.5><b>Real-Time Dynamic Verification</b></font>", style_section_tag)
+                Paragraph("<font color='#595959' size=7.2>Real-Time Dynamic Verification</font>", style_section_tag)
             ]
         ]
         t_s5_hdr = Table(sec5_hdr, colWidths=[380, 160])
         t_s5_hdr.setStyle(TableStyle([
-            ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 1),
             ('TOPPADDING', (0, 0), (-1, -1), 0),
             ('LEFTPADDING', (0, 0), (-1, -1), 0),
             ('RIGHTPADDING', (0, 0), (-1, -1), 0),
         ]))
         story.append(t_s5_hdr)
+        story.append(Spacer(1, 1))
 
         c_rows = [
             [
                 Paragraph("CODE", style_th),
-                Paragraph("CONTROL NAME", style_th),
+                Paragraph("CONTROL SPECIFICATION", style_th),
                 Paragraph("CATEGORY", style_th),
-                Paragraph("OBSERVED FINDING / EVIDENCE", style_th),
-                Paragraph("VIOLATIONS", style_th),
-                Paragraph("STATUS", style_th),
+                Paragraph("OBSERVED AUDIT EVIDENCE / FINDING", style_th),
+                Paragraph("VIOLATIONS", style_th_center),
+                Paragraph("STATUS", style_th_center),
             ]
         ]
         for c in controls_matrix:
@@ -724,45 +721,44 @@ def generate_compliance_report_pdf(report: Dict[str, Any]) -> bytes:
             category_clean = c.get("category", "General").replace("_", " ").title()
 
             if c_status == "PASS":
-                status_p = Paragraph("<font color='#3FA76C'><b>COMPLIANT</b></font>", style_cell_bold)
-                violation_p = Paragraph("<font color='#8B8F98'>0</font>", ParagraphStyle('V0', alignment=1, fontSize=6.5))
+                status_p = Paragraph("<font color='#16A34A'><b>COMPLIANT</b></font>", style_cell_center)
+                violation_p = Paragraph("<font color='#595959'>0</font>", style_cell_center)
             elif c_status == "PENDING":
-                status_p = Paragraph("<font color='#D97706'><b>PENDING</b></font>", style_cell_bold)
-                violation_p = Paragraph(f"<font color='#D97706'><b>{pending_cnt}</b></font>", ParagraphStyle('V1', alignment=1, fontSize=6.5))
+                status_p = Paragraph("<font color='#D97706'><b>PENDING</b></font>", style_cell_center)
+                violation_p = Paragraph(f"<font color='#D97706'><b>{pending_cnt}</b></font>", style_cell_center)
             else:
-                status_p = Paragraph("<font color='#D96B6B'><b>NON-COMPLIANT</b></font>", style_cell_bold)
-                violation_p = Paragraph(f"<font color='#D96B6B'><b>{pending_cnt}</b></font>", ParagraphStyle('V2', alignment=1, fontSize=6.5))
+                status_p = Paragraph("<font color='#DC2626'><b>NON-COMPLIANT</b></font>", style_cell_center)
+                violation_p = Paragraph(f"<font color='#DC2626'><b>{pending_cnt}</b></font>", style_cell_center)
 
             c_rows.append([
-                Paragraph(f"<font color='#5876D8'><b>{c.get('check_id', 'N/A')}</b></font>", style_cell_mono),
+                Paragraph(f"<font color='#1F497D'><b>{c.get('check_id', 'N/A')}</b></font>", style_cell_mono),
                 Paragraph(f"<b>{c.get('name', 'N/A')}</b>", style_cell_bold),
                 Paragraph(category_clean, style_cell_muted),
-                Paragraph(c.get("observed", "Verified compliant.")[:100], style_cell),
+                Paragraph(c.get("observed", "Verified compliant.")[:110], style_cell),
                 violation_p,
                 status_p
             ])
 
-        # Widths balanced to prevent single-letter wrapping
-        t_ctrls = Table(c_rows, colWidths=[45, 105, 65, 205, 45, 75])
+        t_ctrls = Table(c_rows, colWidths=[45, 110, 65, 185, 60, 75])
         t_ctrls.setStyle(TableStyle([
             ('BACKGROUND', (0, 0), (-1, 0), c_bg_head),
-            ('BOX', (0, 0), (-1, -1), 0.5, c_border),
+            ('BACKGROUND', (0, 1), (-1, -1), colors.white),
+            ('BOX', (0, 0), (-1, -1), 0.75, c_border),
             ('INNERGRID', (0, 0), (-1, -1), 0.5, c_border),
             ('TOPPADDING', (0, 0), (-1, -1), 2.2),
             ('BOTTOMPADDING', (0, 0), (-1, -1), 2.2),
             ('LEFTPADDING', (0, 0), (-1, -1), 3),
             ('RIGHTPADDING', (0, 0), (-1, -1), 3),
-            ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, c_bg_card]),
             ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
             ('ROUNDEDCORNERS', [4, 4, 4, 4]),
         ]))
         story.append(t_ctrls)
 
-    # Page Break to Page 3 for Chain of Custody & Auditor Stamp
+    # Page Break to Page 3
     story.append(PageBreak())
 
     # =========================================================================
-    # PAGE 3: RECENT AUDIT TRAIL, CRYPTOGRAPHIC CHAIN OF CUSTODY & CERTIFICATION
+    # PAGE 3: CHRONOLOGICAL AUDIT TRAIL, CRYPTOGRAPHIC CHAIN OF CUSTODY & ATTESTATION
     # =========================================================================
 
     # 11. Section 6: Chronological Audit Trail & Event Telemetry
@@ -771,17 +767,18 @@ def generate_compliance_report_pdf(report: Dict[str, Any]) -> bytes:
         sec6_hdr = [
             [
                 Paragraph("<b>6. CHRONOLOGICAL AUDIT TRAIL & EVENT TELEMETRY</b>", style_section_title),
-                Paragraph("<font color='#8B8F98' size=6.5><b>Real-time Audit Ledger Sample</b></font>", style_section_tag)
+                Paragraph("<font color='#595959' size=7.2>Real-Time Audit Ledger Sample</font>", style_section_tag)
             ]
         ]
         t_s6_hdr = Table(sec6_hdr, colWidths=[380, 160])
         t_s6_hdr.setStyle(TableStyle([
-            ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 1),
             ('TOPPADDING', (0, 0), (-1, -1), 0),
             ('LEFTPADDING', (0, 0), (-1, -1), 0),
             ('RIGHTPADDING', (0, 0), (-1, -1), 0),
         ]))
         story.append(t_s6_hdr)
+        story.append(Spacer(1, 1))
 
         evt_rows = [
             [
@@ -789,18 +786,18 @@ def generate_compliance_report_pdf(report: Dict[str, Any]) -> bytes:
                 Paragraph("ACTOR", style_th),
                 Paragraph("RESOURCE / TARGET", style_th),
                 Paragraph("ACTION", style_th),
-                Paragraph("RESULT", style_th),
+                Paragraph("RESULT", style_th_center),
             ]
         ]
         target_name = sys_info.get("name", "Monitored System")
-        for evt in events[:6]:
+        for evt in events[:5]:
             status_text = evt.get("status", "Passed")
             if status_text in ("Failed", "Violation"):
-                st_p = Paragraph("<font color='#D96B6B'><b>FAILED</b></font>", style_cell_bold)
+                st_p = Paragraph("<font color='#DC2626'><b>FAILED</b></font>", style_cell_center)
             elif status_text == "Warning":
-                st_p = Paragraph("<font color='#D97706'><b>WARNING</b></font>", style_cell_bold)
+                st_p = Paragraph("<font color='#D97706'><b>WARNING</b></font>", style_cell_center)
             else:
-                st_p = Paragraph("<font color='#3FA76C'><b>VERIFIED</b></font>", style_cell_bold)
+                st_p = Paragraph("<font color='#16A34A'><b>VERIFIED</b></font>", style_cell_center)
 
             resource_val = evt.get("resource")
             if not resource_val or resource_val == "N/A":
@@ -813,58 +810,59 @@ def generate_compliance_report_pdf(report: Dict[str, Any]) -> bytes:
                 Paragraph(evt.get("action", "N/A"), style_cell),
                 st_p
             ])
-        t_evt = Table(evt_rows, colWidths=[90, 80, 190, 120, 60])
+        t_evt = Table(evt_rows, colWidths=[90, 80, 185, 120, 65])
         t_evt.setStyle(TableStyle([
             ('BACKGROUND', (0, 0), (-1, 0), c_bg_head),
-            ('BOX', (0, 0), (-1, -1), 0.5, c_border),
+            ('BACKGROUND', (0, 1), (-1, -1), colors.white),
+            ('BOX', (0, 0), (-1, -1), 0.75, c_border),
             ('INNERGRID', (0, 0), (-1, -1), 0.5, c_border),
             ('TOPPADDING', (0, 0), (-1, -1), 3),
             ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
             ('LEFTPADDING', (0, 0), (-1, -1), 4),
             ('RIGHTPADDING', (0, 0), (-1, -1), 4),
-            ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, c_bg_card]),
             ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
             ('ROUNDEDCORNERS', [4, 4, 4, 4]),
         ]))
         story.append(t_evt)
-        story.append(Spacer(1, 10))
+        story.append(Spacer(1, 8))
 
-    # 12. Section 7: Cryptographic Chain of Custody & Audit Ledger Seal
+    # 12. Section 7: Cryptographic Proof of Integrity & Chain of Custody
     chain = report.get("chain_of_custody", {})
     sec7_hdr = [
         [
             Paragraph("<b>7. CRYPTOGRAPHIC PROOF OF INTEGRITY & CHAIN OF CUSTODY</b>", style_section_title),
-            Paragraph("<font color='#3FA76C' size=6.5><b>CRYPTOGRAPHICALLY CERTIFIED</b></font>", style_section_tag)
+            Paragraph("<font color='#16A34A' size=7.2><b>CRYPTOGRAPHICALLY CERTIFIED</b></font>", style_section_tag)
         ]
     ]
     t_s7_hdr = Table(sec7_hdr, colWidths=[380, 160])
     t_s7_hdr.setStyle(TableStyle([
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 1),
         ('TOPPADDING', (0, 0), (-1, -1), 0),
         ('LEFTPADDING', (0, 0), (-1, -1), 0),
         ('RIGHTPADDING', (0, 0), (-1, -1), 0),
     ]))
     story.append(t_s7_hdr)
+    story.append(Spacer(1, 1))
 
     crypto_data = [
         [
             Paragraph("<b>SHA-256 Report Integrity Digest:</b>", style_cell_bold),
-            Paragraph(f"<font color='#24262B'>{chain.get('report_sha256', 'N/A')}</font>", style_cell_mono),
+            Paragraph(f"<font color='#1F497D'><b>{chain.get('report_sha256', 'N/A')}</b></font>", style_cell),
         ],
         [
-            Paragraph("<b>Audit Ledger Previous Hash:</b>", style_cell_bold),
-            Paragraph(f"<font color='#666A73'>{chain.get('ledger_previous_hash', '0000000000000000000000000000000000000000000000000000000000000000')}</font>", style_cell_mono),
-        ],
-        [
-            Paragraph("<b>Audit Sequence Number:</b>", style_cell_bold),
+            Paragraph("<b>Audit Sequence & Ledger Index:</b>", style_cell_bold),
             Paragraph(f"Block #{chain.get('audit_sequence_number', 1)} • Immutable Non-Repudiation Merkle Node", style_cell),
         ],
         [
+            Paragraph("<b>Audit Ledger Previous Block Hash:</b>", style_cell_bold),
+            Paragraph(f"<font color='#595959'>{chain.get('ledger_previous_hash', '0000000000000000000000000000000000000000000000000000000000000000')}</font>", style_cell),
+        ],
+        [
             Paragraph("<b>Tamper-Evident Certification:</b>", style_cell_bold),
-            Paragraph("<font color='#3FA76C'><b>CRYPTOGRAPHICALLY SEALED & VERIFIED UNTAMPERED</b></font>", style_cell_bold),
+            Paragraph("<font color='#16A34A'><b>CRYPTOGRAPHICALLY SEALED & VERIFIED UNTAMPERED</b></font><br/><font color='#595959' size=6.5>Continuous cryptographic witness ledger active • Non-repudiation assured</font>", style_cell),
         ]
     ]
-    t_crypto = Table(crypto_data, colWidths=[160, 380])
+    t_crypto = Table(crypto_data, colWidths=[165, 375])
     t_crypto.setStyle(TableStyle([
         ('BACKGROUND', (0, 0), (-1, -1), c_bg_card),
         ('BOX', (0, 0), (-1, -1), 0.75, c_border),
@@ -874,45 +872,46 @@ def generate_compliance_report_pdf(report: Dict[str, Any]) -> bytes:
         ('LEFTPADDING', (0, 0), (-1, -1), 6),
         ('RIGHTPADDING', (0, 0), (-1, -1), 6),
         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-        ('ROUNDEDCORNERS', [5, 5, 5, 5]),
+        ('ROUNDEDCORNERS', [4, 4, 4, 4]),
     ]))
     story.append(t_crypto)
-    story.append(Spacer(1, 10))
+    story.append(Spacer(1, 8))
 
     # 13. Section 8: Formal Auditor Attestation & Certification
     sec8_hdr = [
         [
             Paragraph("<b>8. CONTINUOUS COMPLIANCE ATTESTATION & CERTIFICATION</b>", style_section_title),
-            Paragraph("<font color='#3FA76C' size=6.5><b>DIGITALLY SEALED</b></font>", style_section_tag)
+            Paragraph("<font color='#16A34A' size=7.2><b>DIGITALLY SEALED</b></font>", style_section_tag)
         ]
     ]
     t_s8_hdr = Table(sec8_hdr, colWidths=[380, 160])
     t_s8_hdr.setStyle(TableStyle([
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 1),
         ('TOPPADDING', (0, 0), (-1, -1), 0),
         ('LEFTPADDING', (0, 0), (-1, -1), 0),
         ('RIGHTPADDING', (0, 0), (-1, -1), 0),
     ]))
     story.append(t_s8_hdr)
+    story.append(Spacer(1, 1))
 
     sign_data = [
         [
             Paragraph(
                 "<b>Compliance Assurance Officer:</b><br/>"
-                "<font color='#666A73'>Continuous Automated Compliance Engine<br/>"
-                "Acme Corp Enterprise Assurance & Trust</font>",
+                "<font color='#595959'>Continuous Automated Compliance Engine<br/>"
+                "Enterprise Assurance & Trust</font>",
                 style_cell
             ),
             Paragraph(
                 "<b>Verification Protocol:</b><br/>"
-                "<font color='#666A73'>Continuous Event Interception<br/>"
+                "<font color='#595959'>Continuous Event Interception<br/>"
                 "Non-Repudiation Immutable Ledger</font>",
                 style_cell
             ),
             Paragraph(
                 "<b>Auditor Attestation:</b><br/>"
-                "<font color='#3FA76C'><b>EVALUATION ACTIVE</b></font><br/>"
-                f"<font color='#666A73'>Digital Stamp #{report.get('report_id', 'REF-001')[:16]}</font>",
+                "<font color='#16A34A'><b>EVALUATION ACTIVE</b></font><br/>"
+                f"<font color='#595959'>Digital Stamp #{report.get('report_id', 'REF-001')[:16]}</font>",
                 style_cell
             ),
         ]
@@ -927,11 +926,11 @@ def generate_compliance_report_pdf(report: Dict[str, Any]) -> bytes:
         ('LEFTPADDING', (0, 0), (-1, -1), 6),
         ('RIGHTPADDING', (0, 0), (-1, -1), 6),
         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-        ('ROUNDEDCORNERS', [5, 5, 5, 5]),
+        ('ROUNDEDCORNERS', [4, 4, 4, 4]),
     ]))
     story.append(t_sign)
 
-    doc.build(story, canvasmaker=NumberedCanvas)
+    doc.build(story, canvasmaker=ComplianceNumberedCanvas)
     return buffer.getvalue()
 
 

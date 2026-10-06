@@ -1,0 +1,84 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Phase 4 Test API Specification",
+    "version": "1.0.0",
+    "description": "OpenAPI specification for Phase 4 API Security and DAST benchmark"
+  },
+  "paths": {
+    "/api/public": {
+      "get": {
+        "operationId": "public_endpoint",
+        "summary": "Public route without auth",
+        "responses": {
+          "200": { "description": "OK" }
+        }
+      }
+    },
+    "/api/protected": {
+      "get": {
+        "operationId": "protected_endpoint",
+        "summary": "Protected user endpoint",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": { "description": "OK" },
+          "401": { "description": "Unauthorized" }
+        }
+      }
+    },
+    "/api/documents/{doc_id}": {
+      "get": {
+        "operationId": "get_document_vulnerable",
+        "summary": "Fetch document by ID",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "doc_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": { "description": "OK" },
+          "403": { "description": "Forbidden" }
+        }
+      }
+    },
+    "/api/search": {
+      "get": {
+        "operationId": "search_vulnerable",
+        "summary": "Product search query",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": { "description": "Search results" }
+        }
+      }
+    },
+    "/api/legacy-v1-backup": {
+      "get": {
+        "operationId": "legacy_backup",
+        "summary": "Orphaned endpoint declared in spec but missing from source code",
+        "responses": {
+          "200": { "description": "Legacy backup data" }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "BearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
+  }
+}

@@ -1,0 +1,95 @@
+id: "APP-SQLI-001"
+name: "Untrusted Input Reaches Dynamic SQL Query Execution"
+version: "1.0.0"
+status: "RELEASED"
+weakness_ref: "CWE-89"
+
+standards:
+  cwe: "CWE-89"
+  owasp_top10:
+    version: "2025"
+    category: "A05:2025-Injection"
+    name: "Injection"
+  legacy_owasp_mappings:
+    - version: "2021"
+      category: "A03:2021-Injection"
+      name: "Injection"
+  owasp_asvs: "V5.3.1"
+  owasp_wstg:
+    - "WSTG-INPV-05"
+  owasp_api_security: "API10:2023-Unsafe Consumption of APIs"
+  nist_ssdf: "PW.5.1"
+
+provenance:
+  source_tier: "Tier 1 - Primary Authoritative"
+  source_reference: "OWASP ASVS 5.0 Chapter 5 / MITRE CWE-89"
+  rule_owner: "Security Architecture Team"
+  created_date: "2026-09-25"
+  last_reviewed_date: "2026-09-25"
+  reviewer: "Principal Security Architect"
+  change_history:
+    - version: "1.0.0"
+      date: "2026-09-25"
+      author: "Principal Security Architect"
+      summary: "Initial deterministic rule definition with parameterized sanitization support"
+
+applicability:
+  languages:
+    - "javascript"
+    - "typescript"
+  frameworks:
+    - "express"
+    - "nextjs"
+  environments:
+    - "production"
+    - "staging"
+  asset_types:
+    - "web_application"
+    - "api"
+
+semantics:
+  source_types:
+    - "SRC-HTTP-JS"
+  sink_types:
+    - "SNK-SQL-RAW"
+  sanitizer_types:
+    - "SAN-SQL-PARAM"
+
+detection:
+  taint_mode: true
+  pattern: "client.query($QUERY) | sequelize.query($QUERY) | prisma.$queryRawUnsafe($QUERY)"
+  formula: "TAINT_FLOW(from=SRC-HTTP-JS, to=SNK-SQL-RAW, without=SAN-SQL-PARAM)"
+
+severity: "CRITICAL"
+gate_impact: "BLOCKING"
+confidence_basis: "EVIDENCE_DERIVED"
+supported_finding_states:
+  - "CONFIRMED"
+  - "POTENTIAL"
+  - "UNKNOWN"
+evidence_required:
+  - "source_location"
+  - "sink_location"
+  - "dataflow_path"
+  - "sanitizer_absence"
+
+validation:
+  positive_fixture_required: true
+  negative_fixture_required: true
+  sanitizer_fixture_required: true
+  unknown_state_fixture_required: true
+  fixtures_directory: "fixtures/rules/APP-SQLI-001"
+
+remediation:
+  guidance: "Use parameterized queries or prepared statements. Never concatenate user input directly into dynamic SQL strings."
+  vulnerable_example: |
+    // Vulnerable: Direct string interpolation into raw SQL
+    const userId = req.query.id;
+    const query = `SELECT * FROM users WHERE id = '${userId}'`;
+    const result = await client.query(query);
+  safe_example: |
+    // Safe: Parameterized query binding
+    const userId = req.query.id;
+    const query = 'SELECT * FROM users WHERE id = $1';
+    const result = await client.query(query, [userId]);
+  automated_fix_supported: true

@@ -1,0 +1,126 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://security-platform.internal/schemas/runtime_test.schema.json",
+  "title": "RuntimeSecurityTestCase",
+  "description": "Strict schema for Phase 4 dynamic API & runtime security test cases.",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "version",
+    "category",
+    "weakness_ref",
+    "standards",
+    "precondition",
+    "action",
+    "expected",
+    "failure_evidence",
+    "safety",
+    "remediation"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^RT-[A-Z0-9]+-[0-9]{3,4}$",
+      "description": "Standardized Runtime Test ID (e.g. RT-AUTH-001, RT-BOLA-001)"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 5,
+      "maxLength": 150
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "category": {
+      "type": "string",
+      "enum": ["authentication", "authorization", "injection", "configuration", "input_validation", "ssrf"]
+    },
+    "weakness_ref": {
+      "type": "string",
+      "pattern": "^CWE-[0-9]+$"
+    },
+    "standards": {
+      "type": "object",
+      "required": ["cwe", "owasp_api"],
+      "properties": {
+        "cwe": { "type": "string" },
+        "owasp_api": { "type": "string" },
+        "owasp_top10": { "type": "string" },
+        "asvs_5_0": { "type": "string" }
+      }
+    },
+    "precondition": {
+      "type": "object",
+      "properties": {
+        "authenticated_as": { "type": "string" },
+        "token_type": { "type": "string" },
+        "required_route_type": { "type": "string" },
+        "session_state": { "type": "string" }
+      }
+    },
+    "action": {
+      "type": "object",
+      "required": ["method", "endpoint_pattern"],
+      "properties": {
+        "method": {
+          "type": "string",
+          "enum": ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HEAD"]
+        },
+        "endpoint_pattern": { "type": "string" },
+        "headers": { "type": "object" },
+        "params": { "type": "object" },
+        "payload_type": { "type": "string" },
+        "payload": { "type": ["string", "object", "null"] }
+      }
+    },
+    "expected": {
+      "type": "object",
+      "properties": {
+        "status_codes": {
+          "type": "array",
+          "items": { "type": "integer" }
+        },
+        "required_headers": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "forbidden_headers": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "forbidden_body_patterns": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "failure_evidence": {
+      "type": "array",
+      "items": { "type": "string" },
+      "minItems": 1
+    },
+    "safety": {
+      "type": "object",
+      "required": ["tier", "non_destructive"],
+      "properties": {
+        "tier": {
+          "type": "string",
+          "enum": ["SAFE_PROBE", "READ_ONLY", "ISOLATED_MUTATION"]
+        },
+        "non_destructive": { "type": "boolean" },
+        "rate_limit_per_second": { "type": "integer" }
+      }
+    },
+    "remediation": {
+      "type": "object",
+      "required": ["summary", "recommended_fix"],
+      "properties": {
+        "summary": { "type": "string" },
+        "recommended_fix": { "type": "string" }
+      }
+    }
+  },
+  "additionalProperties": false
+}

@@ -56,10 +56,42 @@ class VersionComparator:
 
     @staticmethod
     def satisfies_constraint(version: str, constraint: str) -> bool:
-        """Check if version satisfies a single constraint like '<=1.0' or '>=1.1' or '*'."""
+        """Check if version satisfies a single constraint like '<=1.0' or compound like '>=7.0.0, <7.0.5'."""
         constraint = constraint.strip()
         if not constraint or constraint == "*":
             return True
+
+        # Handle compound constraints separated by comma e.g. '>=7.0.0, <7.0.5'
+        if "," in constraint:
+            sub_constraints = [c.strip() for c in constraint.split(",") if c.strip()]
+            return all(VersionComparator.satisfies_constraint(version, sc) for sc in sub_constraints)
+
+        # Handle compound constraints separated by space e.g. '>=7.0.0 <7.0.5'
+        if " " in constraint:
+            parts = [p.strip() for p in constraint.split() if p.strip()]
+            if len(parts) > 1 and all(any(p.startswith(op) for op in ["<=", ">=", "<", ">", "==", "!="]) for p in parts):
+                return all(VersionComparator.satisfies_constraint(version, p) for p in parts)
+
+        # Handle caret (^) and tilde (~) semver syntax if encountered
+        if constraint.startswith("^"):
+            base_ver = constraint[1:].strip()
+            p, _ = VersionComparator._parse_version(base_ver)
+            if p[0] > 0:
+                next_major = f"{p[0] + 1}.0.0"
+                return VersionComparator.satisfies_constraint(version, f">={base_ver}") and VersionComparator.satisfies_constraint(version, f"<{next_major}")
+            elif len(p) > 1 and p[1] > 0:
+                next_minor = f"0.{p[1] + 1}.0"
+                return VersionComparator.satisfies_constraint(version, f">={base_ver}") and VersionComparator.satisfies_constraint(version, f"<{next_minor}")
+            else:
+                return VersionComparator.satisfies_constraint(version, f"=={base_ver}")
+
+        if constraint.startswith("~"):
+            base_ver = constraint[1:].strip()
+            p, _ = VersionComparator._parse_version(base_ver)
+            major = p[0]
+            minor = p[1] if len(p) > 1 else 0
+            next_minor = f"{major}.{minor + 1}.0"
+            return VersionComparator.satisfies_constraint(version, f">={base_ver}") and VersionComparator.satisfies_constraint(version, f"<{next_minor}")
 
         m = re.match(r"^(<=|>=|<|>|==|!=)(.+)$", constraint)
         if not m:

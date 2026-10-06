@@ -1,0 +1,36 @@
+id: "SRC-HTTP-JS"
+name: "JavaScript / TypeScript Untrusted HTTP Request Inputs"
+category: "HTTP_REQUEST"
+description: "Entry points representing user-controlled input in Node.js, Express, and Next.js applications"
+languages:
+  - "javascript"
+  - "typescript"
+frameworks:
+  - "express"
+  - "nextjs"
+  - "fastify"
+signatures:
+  - pattern: "req.body"
+    taint_label: "TAINT_USER_CONTROLLED_BODY"
+    exact_node_types: ["MemberExpression", "Identifier"]
+  - pattern: "req.query"
+    taint_label: "TAINT_USER_CONTROLLED_QUERY"
+    exact_node_types: ["MemberExpression"]
+  - pattern: "req.params"
+    taint_label: "TAINT_USER_CONTROLLED_PARAMS"
+    exact_node_types: ["MemberExpression"]
+  - pattern: "req.headers"
+    taint_label: "TAINT_USER_CONTROLLED_HEADER"
+    exact_node_types: ["MemberExpression"]
+  - pattern: "req.cookies"
+    taint_label: "TAINT_USER_CONTROLLED_COOKIE"
+    exact_node_types: ["MemberExpression"]
+  - pattern: "request.json()"
+    taint_label: "TAINT_NEXTJS_BODY"
+    exact_node_types: ["CallExpression"]
+  - pattern: "searchParams.get($PARAM)"
+    taint_label: "TAINT_NEXTJS_SEARCHPARAM"
+    exact_node_types: ["CallExpression"]
+  - pattern: "serverAction($INPUT)"
+    taint_label: "TAINT_SERVER_ACTION_ARG"
+    exact_node_types: ["FunctionDeclaration", "ArrowFunctionExpression"]

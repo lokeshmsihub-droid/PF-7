@@ -18,6 +18,7 @@ import {
 import { MonitoringOverview } from '../types';
 import { RawEvidenceModal } from './RawEvidenceModal';
 import { monitoringService } from '../services/monitoringService';
+import { Pagination } from './Pagination';
 
 interface SystemMonitoringGlobalTabProps {
   overview: MonitoringOverview;
@@ -34,9 +35,21 @@ export const SystemMonitoringGlobalTab: React.FC<SystemMonitoringGlobalTabProps>
 }) => {
   const [filterCategory, setFilterCategory] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [selectedEvidenceId, setSelectedEvidenceId] = useState<string | null>(null);
   const [isSweeping, setIsSweeping] = useState(false);
   const [sweepMessage, setSweepMessage] = useState<string | null>(null);
+
+  const handleFilterChange = (cat: string) => {
+    setFilterCategory(cat);
+    setPage(1);
+  };
+
+  const handleSearchChange = (query: string) => {
+    setSearchQuery(query);
+    setPage(1);
+  };
 
   const handleTriggerSweep = async () => {
     setIsSweeping(true);
@@ -210,7 +223,7 @@ export const SystemMonitoringGlobalTab: React.FC<SystemMonitoringGlobalTabProps>
               <input
                 type="text"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => handleSearchChange(e.target.value)}
                 placeholder="Search events..."
                 className="text-[12px] pl-8 pr-2.5 py-1.5 w-40 bg-[#FAFAFB] border border-[#E8E9ED] rounded-md focus:outline-none focus:border-[#5876D8] text-[#24262B]"
               />
@@ -218,7 +231,7 @@ export const SystemMonitoringGlobalTab: React.FC<SystemMonitoringGlobalTabProps>
 
             <select
               value={filterCategory}
-              onChange={(e) => setFilterCategory(e.target.value)}
+              onChange={(e) => handleFilterChange(e.target.value)}
               className="text-[12px] bg-[#FAFAFB] border border-[#E8E9ED] rounded-md px-2 py-1.5 text-[#24262B]"
             >
               <option value="all">All event categories</option>
@@ -256,7 +269,9 @@ export const SystemMonitoringGlobalTab: React.FC<SystemMonitoringGlobalTabProps>
               No events found matching current filter or search criteria. Continuous monitoring listener active.
             </div>
           ) : (
-            filteredEvents.map((evt: any) => {
+            filteredEvents
+              .slice((page - 1) * pageSize, page * pageSize)
+              .map((evt: any) => {
               const displayType = evt.type || (
                 evt.category === 'pr' ? 'Pull Requests' :
                 evt.category === 'ci' ? 'CI Pipelines' :
@@ -346,6 +361,16 @@ export const SystemMonitoringGlobalTab: React.FC<SystemMonitoringGlobalTabProps>
             })
           )}
         </div>
+
+        <Pagination
+          currentPage={page}
+          totalCount={filteredEvents.length}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+          pageSizeOptions={[5, 10, 20, 50]}
+          itemLabel="events"
+        />
       </div>
 
       {/* Raw Cryptographic Evidence Modal */}

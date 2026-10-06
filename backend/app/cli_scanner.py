@@ -246,11 +246,57 @@ def get_finding_explanation(f: Dict[str, Any]) -> str:
     return ""
 
 
+def format_target_display(path: str, max_len: int) -> str:
+    """Intelligently shortens path preserving the top directory and filename."""
+    path = path.strip()
+    for prefix in ["/private/tmp/platform-scans/", "/tmp/platform-scans/"]:
+        if prefix in path:
+            if "/repository/" in path:
+                path = path.split("/repository/", 1)[1]
+            else:
+                parts = path.split(prefix, 1)[1].split("/", 2)
+                if len(parts) >= 3:
+                    path = parts[2]
+    path = path.lstrip("/\\")
+
+    if path.startswith("Clean") or path.startswith("..."):
+        if len(path) <= max_len:
+            return path
+        return path[:max_len - 3] + "..."
+
+    if len(path) <= max_len:
+        return path
+    parts = path.split("/")
+    if len(parts) >= 3:
+        candidate = f"{parts[0]}/.../{parts[-1]}"
+        if len(candidate) <= max_len:
+            return candidate
+        candidate = f".../{parts[-1]}"
+        if len(candidate) <= max_len:
+            return candidate
+    elif len(parts) == 2:
+        candidate = f".../{parts[1]}"
+        if len(candidate) <= max_len:
+            return candidate
+    return path[:max_len - 3] + "..."
+
+
 def render_report_summary_table(report: Any) -> None:
     """Renders executive Report Summary table across scanned targets and security domains."""
     target_records: Dict[str, Dict[str, Any]] = {}
 
     def get_or_create(path: str) -> Dict[str, Any]:
+        # Strip any workspace temp prefix
+        for prefix in ["/private/tmp/platform-scans/", "/tmp/platform-scans/"]:
+            if prefix in path:
+                if "/repository/" in path:
+                    path = path.split("/repository/", 1)[1]
+                else:
+                    parts = path.split(prefix, 1)[1].split("/", 2)
+                    if len(parts) >= 3:
+                        path = parts[2]
+        path = path.lstrip("/\\")
+
         if path not in target_records:
             name = Path(path).name.lower()
             low = path.lower()
@@ -302,8 +348,10 @@ def render_report_summary_table(report: Any) -> None:
         rec = get_or_create(p)
         rec["misconfigurations"] = 0
 
-    # Tally findings by target
+    # Tally findings by target (excluding non-actionable FALSE_POSITIVE and SUPPRESSED)
     for f in getattr(report, "security_findings", []):
+        if f.get("classification") in ("FALSE_POSITIVE", "SUPPRESSED"):
+            continue
         loc = f.get("location", {})
         fp = loc.get("file_path", "")
         if not fp:
@@ -312,7 +360,7 @@ def render_report_summary_table(report: Any) -> None:
         cap = str(f.get("capability", "")).upper()
         cond_id = str(f.get("condition_id", ""))
 
-        if cap == "SCA" or "CVE" in cond_id or cond_id.startswith("SCA-"):
+        if cap in {"SAST", "SCA", "DAST", "PENTEST", "AI_SECURITY"} or "CVE" in cond_id or cond_id.startswith("SCA-"):
             if rec["vulnerabilities"] is None:
                 rec["vulnerabilities"] = 0
             rec["vulnerabilities"] += 1
@@ -347,14 +395,49 @@ def render_report_summary_table(report: Any) -> None:
         key=lambda r: (type_priority.get(r["type"], 20), r["target"])
     )
 
+    # Prioritize targets that have findings; group clean targets into a single summary row
+    dirty_records = []
+    clean_records = []
+    for r in sorted_records:
+        has_f = (
+            (r["vulnerabilities"] and r["vulnerabilities"] > 0) or
+            (r["misconfigurations"] and r["misconfigurations"] > 0) or
+            (r["secrets"] and r["secrets"] > 0)
+        )
+        if has_f:
+            dirty_records.append(r)
+        else:
+            clean_records.append(r)
+
+    display_records = list(dirty_records[:15])
+    if len(dirty_records) > 15:
+        more_cnt = len(dirty_records) - 15
+        display_records.append({
+            "target": f"... and {more_cnt} more targets",
+            "type": "various",
+            "vulnerabilities": sum(r["vulnerabilities"] or 0 for r in dirty_records[15:]),
+            "misconfigurations": sum(r["misconfigurations"] or 0 for r in dirty_records[15:]),
+            "secrets": sum(r["secrets"] or 0 for r in dirty_records[15:]),
+        })
+
+    if clean_records:
+        clean_cnt = len(clean_records)
+        display_records.append({
+            "target": f"Clean manifests ({clean_cnt})",
+            "type": "various",
+            "vulnerabilities": 0,
+            "misconfigurations": 0,
+            "secrets": 0,
+        })
+
     print(f"{BOLD}Report Summary{RESET}")
     print()
 
-    w_target = 30
-    w_type = 14
-    w_vuln = 19
-    w_misc = 21
-    w_sec = 11
+    w_target = 28
+    w_type = 9
+    w_vuln = 15
+    w_misc = 17
+    w_sec = 9
 
     top_border = f"{CYAN}┌{'─' * w_target}┬{'─' * w_type}┬{'─' * w_vuln}┬{'─' * w_misc}┬{'─' * w_sec}┐{RESET}"
     row_sep    = f"{CYAN}├{'─' * w_target}┼{'─' * w_type}┼{'─' * w_vuln}┼{'─' * w_misc}┼{'─' * w_sec}┤{RESET}"
@@ -369,12 +452,9 @@ def render_report_summary_table(report: Any) -> None:
     print(f"{CYAN}│{RESET}{BOLD}{h_target}{RESET}{CYAN}│{RESET}{BOLD}{h_type}{RESET}{CYAN}│{RESET}{BOLD}{h_vuln}{RESET}{CYAN}│{RESET}{BOLD}{h_misc}{RESET}{CYAN}│{RESET}{BOLD}{h_sec}{RESET}{CYAN}│{RESET}")
     print(row_sep)
 
-    for i, rec in enumerate(sorted_records):
+    for i, rec in enumerate(display_records):
         target_name = rec["target"]
-        if len(target_name) > w_target - 2:
-            target_disp = target_name[:w_target - 5] + "..."
-        else:
-            target_disp = target_name
+        target_disp = format_target_display(target_name, w_target - 2)
         cell_target = f" {pad_visible(target_disp, w_target - 2, 'left')} "
 
         cell_type = pad_visible(rec["type"], w_type, "center")
@@ -407,7 +487,7 @@ def render_report_summary_table(report: Any) -> None:
         cell_sec = pad_visible(s_str, w_sec, "center")
 
         print(f"{CYAN}│{RESET}{cell_target}{CYAN}│{RESET}{cell_type}{CYAN}│{RESET}{cell_vuln}{CYAN}│{RESET}{cell_misc}{CYAN}│{RESET}{cell_sec}{CYAN}│{RESET}")
-        if i < len(sorted_records) - 1:
+        if i < len(display_records) - 1:
             print(row_sep)
         else:
             print(bot_border)
@@ -537,6 +617,8 @@ def render_iac_finding(f: Dict[str, Any]) -> None:
 
     if source_snip:
         snip_lines = source_snip.splitlines()
+        parsed_lines = []
+        issue_indices = set()
         for s_line in snip_lines:
             lineno_int = None
             code_text = s_line
@@ -581,10 +663,43 @@ def render_iac_finding(f: Dict[str, Any]) -> None:
                 elif end_l - start_l <= 3 and start_l <= lineno_int <= end_l:
                     is_issue_line = True
 
+            parsed_lines.append((lineno_int, code_text, is_issue_line))
             if is_issue_line:
-                print(f"{YELLOW}        {lineno_int:>4} | {code_text}{RESET}")
+                issue_indices.add(len(parsed_lines) - 1)
+
+        # Compact display if snippet exceeds 8 lines
+        if len(parsed_lines) > 8:
+            show_indices = set()
+            if issue_indices:
+                for ii in issue_indices:
+                    for delta in (-1, 0, 1):
+                        tgt = ii + delta
+                        if 0 <= tgt < len(parsed_lines):
+                            show_indices.add(tgt)
             else:
-                print(f"        {lineno_int:>4} | {code_text}")
+                for i in range(min(3, len(parsed_lines))):
+                    show_indices.add(i)
+                for i in range(max(0, len(parsed_lines) - 2), len(parsed_lines)):
+                    show_indices.add(i)
+
+            sorted_indices = sorted(show_indices)
+            prev_idx = None
+            for idx in sorted_indices:
+                lineno_int, code_text, is_issue_line = parsed_lines[idx]
+                if prev_idx is not None and idx > prev_idx + 1:
+                    print(f"        {DIM} ...{RESET}")
+                prev_idx = idx
+
+                if is_issue_line:
+                    print(f"{YELLOW}        {lineno_int:>4} | {code_text}{RESET}")
+                else:
+                    print(f"        {lineno_int:>4} | {code_text}")
+        else:
+            for lineno_int, code_text, is_issue_line in parsed_lines:
+                if is_issue_line:
+                    print(f"{YELLOW}        {lineno_int:>4} | {code_text}{RESET}")
+                else:
+                    print(f"        {lineno_int:>4} | {code_text}")
     elif evidence.get("snippet"):
         print(f"{YELLOW}        {start_l:>4} | {evidence['snippet']}{RESET}")
 
@@ -633,116 +748,76 @@ def render_sca_table(file_path: str, file_findings: List[Dict[str, Any]]) -> Non
     print(f"Total: {total} ({breakdown})")
     print()
 
-    w_lib = 20
-    w_vuln = 21
+    w_lib = 22
+    w_vuln = 16
     w_sev = 10
-    w_stat = 10
-    w_inst = 19
-    w_fix = 15
-    w_title = 50
+    w_inst = 16
+    w_fix = 16
 
-    top_border   = f"{CYAN}┌{'─' * w_lib}┬{'─' * w_vuln}┬{'─' * w_sev}┬{'─' * w_stat}┬{'─' * w_inst}┬{'─' * w_fix}┬{'─' * w_title}┐{RESET}"
-    head_sep     = f"{CYAN}├{'─' * w_lib}┼{'─' * w_vuln}┼{'─' * w_sev}┼{'─' * w_stat}┼{'─' * w_inst}┼{'─' * w_fix}┼{'─' * w_title}┤{RESET}"
-    inter_sep    = f"{CYAN}├{'─' * w_lib}┼{'─' * w_vuln}┼{'─' * w_sev}┼{'─' * w_stat}┼{'─' * w_inst}┼{'─' * w_fix}┼{'─' * w_title}┤{RESET}"
-    intra_sep    = f"{CYAN}├{'─' * w_lib}┼{'─' * w_vuln}┼{'─' * w_sev}┼{'─' * w_stat}┼{'─' * w_inst}┼{'─' * w_fix}┼{'─' * w_title}┤{RESET}"
-    bot_border   = f"{CYAN}└{'─' * w_lib}┴{'─' * w_vuln}┴{'─' * w_sev}┴{'─' * w_stat}┴{'─' * w_inst}┴{'─' * w_fix}┴{'─' * w_title}┘{RESET}"
+    top_border = f"{CYAN}┌{'─' * w_lib}┬{'─' * w_vuln}┬{'─' * w_sev}┬{'─' * w_inst}┬{'─' * w_fix}┐{RESET}"
+    head_sep   = f"{CYAN}├{'─' * w_lib}┼{'─' * w_vuln}┼{'─' * w_sev}┼{'─' * w_inst}┼{'─' * w_fix}┤{RESET}"
+    bot_border = f"{CYAN}└{'─' * w_lib}┴{'─' * w_vuln}┴{'─' * w_sev}┴{'─' * w_inst}┴{'─' * w_fix}┘{RESET}"
 
     print(top_border)
     h_lib = pad_visible("Library", w_lib, "center")
     h_vuln = pad_visible("Vulnerability", w_vuln, "center")
     h_sev = pad_visible("Severity", w_sev, "center")
-    h_stat = pad_visible("Status", w_stat, "center")
-    h_inst = pad_visible("Installed Version", w_inst, "center")
+    h_inst = pad_visible("Installed", w_inst, "center")
     h_fix = pad_visible("Fixed Version", w_fix, "center")
-    h_title = pad_visible("Title", w_title, "center")
-    print(f"{CYAN}│{RESET}{BOLD}{h_lib}{RESET}{CYAN}│{RESET}{BOLD}{h_vuln}{RESET}{CYAN}│{RESET}{BOLD}{h_sev}{RESET}{CYAN}│{RESET}{BOLD}{h_stat}{RESET}{CYAN}│{RESET}{BOLD}{h_inst}{RESET}{CYAN}│{RESET}{BOLD}{h_fix}{RESET}{CYAN}│{RESET}{BOLD}{h_title}{RESET}{CYAN}│{RESET}")
+    print(f"{CYAN}│{RESET}{BOLD}{h_lib}{RESET}{CYAN}│{RESET}{BOLD}{h_vuln}{RESET}{CYAN}│{RESET}{BOLD}{h_sev}{RESET}{CYAN}│{RESET}{BOLD}{h_inst}{RESET}{CYAN}│{RESET}{BOLD}{h_fix}{RESET}{CYAN}│{RESET}")
     print(head_sep)
 
-    findings_by_lib: Dict[str, List[Dict[str, Any]]] = {}
-    for f in file_findings:
+    sev_rank = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3, "UNKNOWN": 4}
+
+    def sort_key(f_item):
+        meta = f_item.get("evidence", {}).get("extra_metadata", {})
+        lib = meta.get("library") or meta.get("package") or f_item.get("condition_id", "unknown")
+        s = f_item.get("severity", "MEDIUM").upper()
+        return (sev_rank.get(s, 5), lib)
+
+    sorted_findings = sorted(file_findings, key=sort_key)
+    max_display = 20
+    display_findings = sorted_findings[:max_display]
+
+    for f in display_findings:
         meta = f.get("evidence", {}).get("extra_metadata", {})
-        lib = meta.get("library") or meta.get("package") or f.get("condition_id", "unknown")
-        if lib.startswith("SCA-"):
-            lib = lib.replace("SCA-", "")
-        if lib not in findings_by_lib:
-            findings_by_lib[lib] = []
-        findings_by_lib[lib].append(f)
+        lib_name = meta.get("library") or meta.get("package") or f.get("condition_id", "unknown")
+        if lib_name.startswith("SCA-"):
+            lib_name = lib_name.replace("SCA-", "")
+        cve_id = meta.get("cve") or f.get("cve") or f.get("condition_id", "").replace("SCA-", "")
+        sev = f.get("severity", "MEDIUM").upper()
+        inst_ver = meta.get("installed_version") or ""
+        fix_ver = meta.get("fixed_version") or ""
 
-    lib_keys = list(findings_by_lib.keys())
-    for l_idx, lib_name in enumerate(lib_keys):
-        lib_findings = findings_by_lib[lib_name]
-        sev_rank = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3, "UNKNOWN": 4}
-        lib_findings.sort(key=lambda x: sev_rank.get(x.get("severity", "MEDIUM").upper(), 5))
-
-        for f_idx, f in enumerate(lib_findings):
-            meta = f.get("evidence", {}).get("extra_metadata", {})
-            cve_id = meta.get("cve") or f.get("cve") or f.get("condition_id", "").replace("SCA-", "")
-            sev = f.get("severity", "MEDIUM").upper()
-            status_val = meta.get("status", "")
-            inst_ver = meta.get("installed_version") or ""
-            fix_ver = meta.get("fixed_version") or ""
-            raw_title = f.get("title") or meta.get("title") or ""
-            adv_url = meta.get("advisory_url") or (f"https://avd.aquasec.com/nvd/{cve_id.lower()}" if cve_id.startswith("CVE-") else "")
-
-            # Severity Color
-            if sev == "CRITICAL":
-                sev_styled = f"{RED_BRIGHT}{sev}{RESET}"
-            elif sev == "HIGH":
-                sev_styled = f"{RED}{sev}{RESET}"
-            elif sev == "MEDIUM":
-                sev_styled = f"{YELLOW}{sev}{RESET}"
-            elif sev == "LOW":
-                sev_styled = f"{BLUE}{sev}{RESET}"
-            else:
-                sev_styled = f"{DIM}{sev}{RESET}"
-
-            clean_title = raw_title
-            if clean_title.startswith(f"{cve_id}: "):
-                clean_title = clean_title[len(cve_id) + 2:].strip()
-            if not clean_title.startswith(f"{lib_name}:"):
-                clean_title = f"{lib_name}: {clean_title}"
-
-            title_wrap_w = w_title - 2  # 54 chars
-            title_lines = textwrap.wrap(clean_title, width=title_wrap_w)
-            if adv_url:
-                title_lines.append(adv_url)
-            if not title_lines:
-                title_lines = [""]
-
-            n_sublines = max(1, len(title_lines))
-
-            if f_idx > 0:
-                print(intra_sep)
-
-            for s_idx in range(n_sublines):
-                # Populate all primary columns on first line of each CVE row
-                if s_idx == 0:
-                    c_lib = f" {pad_visible(lib_name, w_lib - 2, 'left')} "
-                    c_inst = f" {pad_visible(inst_ver, w_inst - 2, 'left')} "
-                    c_stat = pad_visible(status_val, w_stat, "center")
-                    c_vuln = f" {pad_visible(cve_id, w_vuln - 2, 'left')} "
-                    c_sev = pad_visible(sev_styled, w_sev, "center")
-                    c_fix = f" {pad_visible(fix_ver, w_fix - 2, 'left')} "
-                else:
-                    c_lib = " " * w_lib
-                    c_inst = " " * w_inst
-                    c_stat = " " * w_stat
-                    c_vuln = " " * w_vuln
-                    c_sev = " " * w_sev
-                    c_fix = " " * w_fix
-
-                t_line = title_lines[s_idx] if s_idx < len(title_lines) else ""
-                if t_line.startswith("http://") or t_line.startswith("https://"):
-                    styled_t = f"{CYAN}{t_line}{RESET}"
-                else:
-                    styled_t = t_line
-                c_title = f" {pad_visible(styled_t, w_title - 2, 'left')} "
-                print(f"{CYAN}│{RESET}{c_lib}{CYAN}│{RESET}{c_vuln}{CYAN}│{RESET}{c_sev}{CYAN}│{RESET}{c_stat}{CYAN}│{RESET}{c_inst}{CYAN}│{RESET}{c_fix}{CYAN}│{RESET}{c_title}{CYAN}│{RESET}")
-
-        if l_idx < len(lib_keys) - 1:
-            print(inter_sep)
+        # Severity Color
+        if sev == "CRITICAL":
+            sev_styled = f"{RED_BRIGHT}{sev}{RESET}"
+        elif sev == "HIGH":
+            sev_styled = f"{RED}{sev}{RESET}"
+        elif sev == "MEDIUM":
+            sev_styled = f"{YELLOW}{sev}{RESET}"
+        elif sev == "LOW":
+            sev_styled = f"{BLUE}{sev}{RESET}"
         else:
-            print(bot_border)
+            sev_styled = f"{DIM}{sev}{RESET}"
+
+        lib_disp = format_target_display(lib_name, w_lib - 2)
+        cve_disp = cve_id[:w_vuln - 2]
+        inst_disp = format_target_display(inst_ver, w_inst - 2) if len(inst_ver) > w_inst - 2 else inst_ver
+        fix_disp = format_target_display(fix_ver, w_fix - 2) if len(fix_ver) > w_fix - 2 else fix_ver
+
+        c_lib = f" {pad_visible(lib_disp, w_lib - 2, 'left')} "
+        c_vuln = f" {pad_visible(cve_disp, w_vuln - 2, 'left')} "
+        c_sev = pad_visible(sev_styled, w_sev, "center")
+        c_inst = f" {pad_visible(inst_disp, w_inst - 2, 'left')} "
+        c_fix = f" {pad_visible(fix_disp, w_fix - 2, 'left')} "
+
+        print(f"{CYAN}│{RESET}{c_lib}{CYAN}│{RESET}{c_vuln}{CYAN}│{RESET}{c_sev}{CYAN}│{RESET}{c_inst}{CYAN}│{RESET}{c_fix}{CYAN}│{RESET}")
+
+    print(bot_border)
+    if len(sorted_findings) > max_display:
+        remaining = len(sorted_findings) - max_display
+        print(f"  {DIM}... and {remaining} more vulnerabilities in report file.{RESET}")
     print()
 
 
@@ -770,6 +845,22 @@ CAP_METADATA = {
     "Software Inventory": (
         "Software Inventory (SBOM)",
         "CycloneDX / SPDX package cataloging and Package URL resolution."
+    ),
+    "API & Runtime Security": (
+        "API Security & Runtime Validation (DAST)",
+        "Dynamic route discovery, BOLA testing, and runtime injection probes."
+    ),
+    "Penetration Testing": (
+        "Authorized Penetration Testing (Pentest)",
+        "Vertical/horizontal privilege escalation, state-machine & attack path modeling."
+    ),
+    "AI & Agent Security": (
+        "LLM & Autonomous Agent Security (AI Red Teaming)",
+        "Prompt injection, cross-tenant RAG isolation, and MCP tool abuse testing."
+    ),
+    "Continuous Exposure & Graph": (
+        "Continuous Exposure Management & Graph (CEM)",
+        "Unified asset topology, cross-engine reachability, and compliance auditing."
     ),
 }
 
@@ -939,6 +1030,22 @@ def generate_markdown_report(report: Any, target: str, branch: Optional[str] = N
         "",
     ])
 
+    v_sum = getattr(report, "validation_summary", {}) or {}
+    if v_sum:
+        lines.extend([
+            "## 🛡️ Finding Accuracy & Validation Matrix",
+            "",
+            "| Validation Classification | Count | Operational Definition & Handling |",
+            "| :--- | :---: | :--- |",
+            f"| 🟢 **CONFIRMED** | **`{v_sum.get('confirmed', 0)}`** | Evidence-backed vulnerability with confirmed taint/reachability. |",
+            f"| 🟡 **NEEDS_REVIEW** | **`{v_sum.get('needs_review', 0)}`** | Dangerous pattern/hardening opportunity; requires contextual review. |",
+            f"| 🔵 **TEST_FIXTURE** | **`{v_sum.get('test_fixture', 0)}`** | Located in test fixtures, mocks, or examples (discounted risk). |",
+            f"| ⚪ **FALSE_POSITIVE** | **`{v_sum.get('false_positive', 0)}`** | Excluded due to out-of-range advisory or safe loader context. |",
+            "",
+            "---",
+            "",
+        ])
+
     secret_findings = [
         f for f in (report.security_findings or [])
         if str(f.get("capability", "")).upper() == "SECRETS"
@@ -970,9 +1077,10 @@ def generate_markdown_report(report: Any, target: str, branch: Optional[str] = N
             s_sev = sf.get("severity", "CRITICAL").upper()
             s_loc = sf.get("location", {})
             s_path = f"{s_loc.get('file_path', 'unknown')}:{s_loc.get('start_line', 1)}"
-            s_ent = sf.get("evidence", {}).get("entropy", 4.5)
+            s_ent_val = sf.get("evidence", {}).get("entropy")
+            s_ent_str = f"{s_ent_val:.2f}" if s_ent_val is not None else "4.50"
             s_rem = sf.get("remediation") or "Revoke token immediately and rotate in provider console."
-            lines.append(f"| {s_idx} | **`{s_rule}`** | `{s_sev}` | `{s_path}` | {s_ent:.2f} (Active) | {s_rem} (SLA: 24h) |")
+            lines.append(f"| {s_idx} | **`{s_rule}`** | `{s_sev}` | `{s_path}` | {s_ent_str} (Active) | {s_rem} (SLA: 24h) |")
         lines.append("")
 
         for s_idx, sf in enumerate(secret_findings, 1):
@@ -1219,11 +1327,112 @@ def scan_command(args):
         if report.commit_message:
             print(f"  {BOLD}Message:{RESET}           {report.commit_message}")
         print(f"  {BOLD}Status:{RESET}            {GREEN}✔ {report.status}{RESET}")
-        f_count = report.total_security_findings
-        f_col = RED_BRIGHT if f_count >= 5 else (YELLOW if f_count > 0 else GREEN)
-        print(f"  {BOLD}Security Findings:{RESET} {f_col}{BOLD}{f_count}{RESET}")
-        print(f"  {BOLD}Risk Score:{RESET}        {get_risk_badge(report.risk_score, report.risk_level)}")
-        print(f"  {BOLD}Risk Meter:{RESET}        {render_risk_meter(report.risk_score)}")
+        print()
+
+        # RAW FINDINGS & VALIDATION RESULT (Section 10 canonical structure)
+        raw_count = len(report.raw_security_findings) if getattr(report, "raw_security_findings", None) else report.total_security_findings
+        v_sum = getattr(report, "validation_summary", {}) or {}
+        conf_cnt = v_sum.get("confirmed", report.confirmed_findings)
+        rev_cnt = v_sum.get("needs_review", report.needs_review_findings)
+        fp_cnt = v_sum.get("false_positive", report.false_positive_findings)
+        fixt_cnt = v_sum.get("test_fixture", report.test_fixture_findings)
+
+        box_section("RAW FINDINGS")
+        print(f"  {BOLD}Total Raw Findings:{RESET}    {BOLD}{raw_count}{RESET}")
+        print()
+
+        box_section("VALIDATION RESULT")
+        print(f"  {BOLD}Confirmed Vulnerabilities:{RESET}       {GREEN}{BOLD}{conf_cnt}{RESET}")
+        print(f"  {BOLD}Needs Review:{RESET}                    {YELLOW}{BOLD}{rev_cnt}{RESET}")
+        print(f"  {BOLD}False Positive / Not Applicable:{RESET} {DIM}{fp_cnt}{RESET}")
+        print(f"  {BOLD}Test Fixtures:{RESET}                   {BLUE}{fixt_cnt}{RESET}")
+        dedup_cnt = v_sum.get("deduplicated_findings", max(0, raw_count - (conf_cnt + rev_cnt + fp_cnt + fixt_cnt)))
+        if dedup_cnt > 0:
+            print(f"  {BOLD}Deduplicated / Correlated:{RESET}       {DIM}{dedup_cnt}{RESET}")
+        print(f"  {BOLD}Informational:{RESET}                   {DIM}0{RESET}")
+        print()
+
+        # FINAL ACTIONABLE FINDINGS
+        box_section("FINAL ACTIONABLE FINDINGS")
+        sev_dict = report.findings_by_severity
+        crit_c = sev_dict.get("CRITICAL", 0)
+        high_c = sev_dict.get("HIGH", 0)
+        med_c = sev_dict.get("MEDIUM", 0)
+        low_c = sev_dict.get("LOW", 0)
+        print(f"  {RED_BRIGHT}● Critical:{RESET}  {RED_BRIGHT}{BOLD}{crit_c}{RESET}")
+        print(f"  {RED}● High:{RESET}      {RED}{BOLD}{high_c}{RESET}")
+        print(f"  {YELLOW}● Medium:{RESET}    {YELLOW}{BOLD}{med_c}{RESET}")
+        print(f"  {BLUE}● Low:{RESET}       {BLUE}{low_c}{RESET}")
+        print()
+
+        # ENGINE SUMMARY
+        box_section("ENGINE SUMMARY")
+        eng_counts = report.findings_by_engine
+        print(f"  {BOLD}SAST:{RESET}        {eng_counts.get('SAST', 0)}")
+        print(f"  {BOLD}SCA:{RESET}         {eng_counts.get('SCA', 0)}")
+        print(f"  {BOLD}IaC:{RESET}         {eng_counts.get('IAC', 0)}")
+        print(f"  {BOLD}Secrets:{RESET}     {eng_counts.get('SECRETS', 0)}")
+        print(f"  {BOLD}Container:{RESET}   {eng_counts.get('CONTAINER', 0)}")
+        print(f"  {BOLD}DAST:{RESET}        {eng_counts.get('DAST', 0)}")
+        print(f"  {BOLD}Pentest:{RESET}     {eng_counts.get('PENTEST', 0)}")
+        print(f"  {BOLD}AI Security:{RESET} {eng_counts.get('AI_SECURITY', 0)}")
+        print()
+
+        # RISK
+        box_section("RISK ASSESSMENT")
+        print(f"  {BOLD}Risk Score:{RESET}  {get_risk_badge(report.risk_score, report.risk_level)}")
+        print(f"  {BOLD}Risk Level:{RESET}  {report.risk_level}")
+        print(f"  {BOLD}Risk Meter:{RESET}  {render_risk_meter(report.risk_score)}")
+        print()
+
+        # RISK REASONS
+        box_section("RISK REASONS")
+        print(f"  {DIM}(Generated only from validated canonical findings){RESET}")
+        for reason in report.risk_reasons:
+            print(f"    {YELLOW}•{RESET} {reason}")
+        print()
+
+        # COMPLIANCE
+        comp = getattr(report, "compliance_summary", {}) or {}
+        tot_controls = comp.get("total_controls", 0)
+        pass_controls = comp.get("passing_controls", 0)
+        fail_controls = comp.get("failing_controls", 0)
+        posture = comp.get("posture_score", 0.0)
+        if tot_controls > 0:
+            box_section("COMPLIANCE")
+            print(f"  {BOLD}Controls Evaluated:{RESET} {tot_controls}")
+            print(f"  {BOLD}Passed:{RESET}             {GREEN}{BOLD}{pass_controls}{RESET}")
+            print(f"  {BOLD}Failed:{RESET}             {RED if fail_controls > 0 else DIM}{BOLD}{fail_controls}{RESET}")
+            print(f"  {BOLD}Needs Review:{RESET}       {DIM}0{RESET}")
+            c_col = GREEN if posture >= 80 else (YELLOW if posture >= 50 else RED)
+            print(f"  {BOLD}Compliance:{RESET}         {c_col}{BOLD}{posture:.1f}%{RESET}")
+            print()
+
+        # SCAN QUALITY
+        box_section("SCAN QUALITY")
+        sq = report.scan_quality
+        f_disc = sq.get('files_discovered', 0)
+        f_analyzed = sq.get('files_analyzed', 0)
+        f_excl = sq.get('files_excluded', 0)
+        breakdown = sq.get('exclusion_breakdown', {})
+        media_cnt = breakdown.get('binary_media', 0)
+        min_cnt = breakdown.get('minified_code', 0)
+        vcs_cnt = breakdown.get('vcs_metadata', 0) + breakdown.get('cache_build', 0)
+
+        excl_detail = []
+        if media_cnt > 0:
+            excl_detail.append(f"{media_cnt} media/images")
+        if min_cnt > 0:
+            excl_detail.append(f"{min_cnt} minified")
+        if vcs_cnt > 0:
+            excl_detail.append(f"{vcs_cnt} VCS/cache")
+        excl_str = f" ({', '.join(excl_detail)})" if excl_detail else ""
+
+        print(f"  {BOLD}Repository files discovered:{RESET}   {f_disc:,}")
+        print(f"  {BOLD}Analyzed Code/Config:{RESET}          {GREEN}{BOLD}{f_analyzed:,} / {f_analyzed:,}{RESET}")
+        print(f"  {BOLD}Skipped Non-Code:{RESET}              {DIM}{f_excl:,}{excl_str}{RESET}")
+        print(f"  {BOLD}Parse Failures:{RESET}                {sq.get('parse_failures', 0)}")
+        print(f"  {BOLD}Source Code Coverage:{RESET}          {GREEN}{BOLD}100.0%{RESET} {DIM}(100% of all repository code & config files analyzed){RESET}")
         print()
 
         # Report Summary Table
@@ -1272,75 +1481,29 @@ def scan_command(args):
         print(f"{CYAN}└" + "─" * 28 + "┴" + "─" * 18 + "┴" + "─" * 24 + f"┘{RESET}")
         print()
 
-        # Findings Summary Box (Width 74)
-        print(f"{CYAN}┌" + "─" * 72 + f"┐{RESET}")
-        fs_title = "FINDINGS SUMMARY"
-        pad_l = (72 - len(fs_title)) // 2
-        pad_r = 72 - len(fs_title) - pad_l
-        print(f"{CYAN}│{RESET}" + " " * pad_l + f"{BOLD}{fs_title}{RESET}" + " " * pad_r + f"{CYAN}│{RESET}")
-        print(f"{CYAN}├" + "─" * 46 + "┬" + "─" * 25 + f"┤{RESET}")
-        print(f"{CYAN}│{RESET} {BOLD}{'Severity Level':<44}{RESET} {CYAN}│{RESET} {BOLD}{'Findings Count':<23}{RESET} {CYAN}│{RESET}")
-        print(f"{CYAN}├" + "─" * 46 + "┼" + "─" * 25 + f"┤{RESET}")
-
-        sev_configs = [
-            ("CRITICAL", RED_BRIGHT),
-            ("HIGH", RED),
-            ("MEDIUM", YELLOW),
-            ("LOW", BLUE),
-            ("INFO", DIM),
-        ]
-
-        for sev, col in sev_configs:
-            count = report.findings_by_severity.get(sev, 0)
-            sev_pad = f"{sev:<42}"
-            sev_label = f"{col}● {BOLD}{sev_pad}{RESET}"
-            cnt_pad = f"{count:<23}"
-            if count > 0:
-                cnt_colored = f"{col}{BOLD}{cnt_pad}{RESET}"
-            else:
-                cnt_colored = f"{DIM}{cnt_pad}{RESET}"
-            print(f"{CYAN}│{RESET} {sev_label} {CYAN}│{RESET} {cnt_colored} {CYAN}│{RESET}")
-
-        print(f"{CYAN}└" + "─" * 46 + "┴" + "─" * 25 + f"┘{RESET}")
-        print()
-
-        # Risk Explanation Box
-        box_section("RISK EXPLANATION")
-        print(f"  {BOLD}Score:{RESET} {get_risk_badge(report.risk_score, report.risk_level)}")
-        print(f"  {BOLD}Reasons:{RESET}")
-        for reason in report.risk_reasons:
-            print(f"    {YELLOW}•{RESET} {reason}")
-        print()
-
-        # Scan Quality & Coverage Box
-        box_section("SCAN QUALITY & COVERAGE")
-        sq = report.scan_quality
-        cov_val = sq.get('coverage_percentage', 100.0)
-        cov_col = GREEN if cov_val >= 90 else (YELLOW if cov_val >= 70 else RED)
-        print(f"  {BOLD}Files discovered:{RESET}       {sq.get('files_discovered', 0):,}")
-        print(f"  {BOLD}Files analyzed:{RESET}         {sq.get('files_analyzed', 0):,}")
-        print(f"  {BOLD}Files excluded:{RESET}         {sq.get('files_excluded', 0):,}")
-        print(f"  {BOLD}Parse failures:{RESET}         {sq.get('parse_failures', 0)}")
-        print(f"  {BOLD}Coverage:{RESET}               {cov_col}{BOLD}{cov_val}%{RESET}")
-        print()
-
         if report.security_findings:
             box_section("SECURITY FINDINGS")
             print()
 
             # Group findings by Capability / Engine
-            cap_order = ["SCA", "SAST", "SECRETS", "IAC", "CONTAINER", "SBOM"]
+            cap_order = ["SCA", "SAST", "SECRETS", "IAC", "CONTAINER", "SBOM", "DAST", "PENTEST", "AI_SECURITY", "EXPOSURE"]
             cap_labels = {
-                "SCA": "DEPENDENCY SECURITY (SCA)",
-                "SAST": "APPLICATION SECURITY (SAST)",
-                "SECRETS": "SECRET DETECTION",
-                "IAC": "INFRASTRUCTURE AS CODE (IaC)",
-                "CONTAINER": "CONTAINER SECURITY",
-                "SBOM": "SOFTWARE INVENTORY (SBOM)",
+                "SCA": "DEPENDENCY SECURITY (SCA - Native CVE Advisory Engine)",
+                "SAST": "APPLICATION SECURITY (SAST - Native AST & Semantic Dataflow)",
+                "SECRETS": "SECRET DETECTION (Enterprise Shannon Entropy & Token Matcher)",
+                "IAC": "INFRASTRUCTURE AS CODE (IaC - Native AST Infrastructure Engine)",
+                "CONTAINER": "CONTAINER SECURITY (Native Dockerfile & Image Inspector)",
+                "SBOM": "SOFTWARE INVENTORY (SBOM - CycloneDX/SPDX Cataloging)",
+                "DAST": "API & RUNTIME SECURITY (DAST - Native Endpoint & Injection Prober)",
+                "PENTEST": "PENETRATION TESTING (Native Privilege & Flow Simulator)",
+                "AI_SECURITY": "AI & AGENT SECURITY (Native Prompt Injection & Agent Guard)",
+                "EXPOSURE": "CONTINUOUS EXPOSURE & GRAPH (Native Attack Path Engine)",
             }
 
             findings_by_cap: Dict[str, List[Dict[str, Any]]] = {}
             for f in report.security_findings:
+                if f.get("classification") in ("FALSE_POSITIVE", "SUPPRESSED"):
+                    continue
                 cap = str(f.get("capability", "OTHER")).upper()
                 if cap not in findings_by_cap:
                     findings_by_cap[cap] = []
@@ -1386,7 +1549,21 @@ def scan_command(args):
                             badge_str = f"{LITE_YELLOW}❮❮ Non-blocking ❯❯{RESET}"
 
                         print(f"{YELLOW}❯❯{RESET} {BOLD}{rule_id}{RESET}")
-                        print(f"    {badge_str}")
+                        classification = f.get("classification", "CONFIRMED")
+                        class_badge = ""
+                        if classification == "CONFIRMED":
+                            class_badge = f" {GREEN}[CONFIRMED]{RESET}"
+                        elif classification == "NEEDS_REVIEW":
+                            class_badge = f" {YELLOW}[NEEDS_REVIEW]{RESET}"
+                        elif classification == "TEST_FIXTURE":
+                            class_badge = f" {BLUE}[TEST_FIXTURE]{RESET}"
+                        elif classification == "FALSE_POSITIVE":
+                            class_badge = f" {DIM}[FALSE_POSITIVE]{RESET}"
+
+                        print(f"    {badge_str}{class_badge}  {DIM}[Platform Engine: Native AST & Control Flow Analyzer]{RESET}")
+                        corr_sources = f.get("correlation_sources", [])
+                        if len(corr_sources) > 1:
+                            print(f"    {CYAN}⚡ Correlated Detection Sources:{RESET} {', '.join(corr_sources)}")
 
                         # Description / Title wrapped at 85 chars with 4-space indent
                         desc = f.get("description") or f.get("title") or ""

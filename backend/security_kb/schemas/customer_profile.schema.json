@@ -1,0 +1,62 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://security-platform.internal/schemas/customer_profile.schema.json",
+  "title": "CustomerSecurityProfile",
+  "description": "Governs how universal Security Knowledge Base findings are evaluated against organization-specific policies.",
+  "type": "object",
+  "required": ["profile_id", "organization_name", "effective_date", "gating_policy"],
+  "properties": {
+    "profile_id": { "type": "string" },
+    "organization_name": { "type": "string" },
+    "effective_date": { "type": "string", "format": "date" },
+    "compliance_targets": {
+      "type": "array",
+      "items": { "type": "string", "enum": ["SOC2_TYPE_II", "ISO_27001", "OWASP_ASVS_L1", "OWASP_ASVS_L2", "NIST_SSDF", "PCI_DSS_4"] }
+    },
+    "gating_policy": {
+      "type": "object",
+      "required": ["blocking_severities", "zero_tolerance_classes"],
+      "properties": {
+        "blocking_severities": {
+          "type": "array",
+          "items": { "type": "string", "enum": ["CRITICAL", "HIGH", "MEDIUM", "LOW"] }
+        },
+        "zero_tolerance_classes": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "max_risk_score": { "type": "number", "minimum": 0, "maximum": 100 }
+      }
+    },
+    "remediation_slas_hours": {
+      "type": "object",
+      "properties": {
+        "CRITICAL": { "type": "integer" },
+        "HIGH": { "type": "integer" },
+        "MEDIUM": { "type": "integer" },
+        "LOW": { "type": "integer" }
+      }
+    },
+    "rule_pack_overrides": {
+      "type": "object",
+      "properties": {
+        "enabled_packs": { "type": "array", "items": { "type": "string" } },
+        "disabled_rules": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "accepted_risks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["rule_id", "scope", "justification", "approved_by", "expiration_date"],
+        "properties": {
+          "rule_id": { "type": "string" },
+          "scope": { "type": "string" },
+          "justification": { "type": "string" },
+          "approved_by": { "type": "string" },
+          "expiration_date": { "type": "string", "format": "date" }
+        }
+      }
+    }
+  }
+}

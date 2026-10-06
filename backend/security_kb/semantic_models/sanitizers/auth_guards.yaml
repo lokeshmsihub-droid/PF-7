@@ -1,0 +1,25 @@
+id: "SAN-AUTH-GUARD"
+name: "Authentication Session & Identity Guards"
+neutralizes_vulnerabilities:
+  - "AUTHENTICATION"
+description: "Framework guards proving identity: NextAuth auth(), getServerSession(), FastAPI Depends(get_current_user), and session verification"
+model_version: "1.0.0"
+status: "APPROVED"
+last_reviewed: "2026-09-25"
+languages:
+  - "javascript"
+  - "typescript"
+  - "python"
+frameworks:
+  - "nextjs"
+  - "express"
+  - "fastapi"
+signatures:
+  - pattern: "const session = await auth()"
+    neutralizing_mechanism: "SESSION_GUARD"
+  - pattern: "const session = await getServerSession(...)"
+    neutralizing_mechanism: "SESSION_GUARD"
+  - pattern: "user: User = Depends(get_current_user)"
+    neutralizing_mechanism: "SESSION_GUARD"
+  - pattern: "passport.authenticate('jwt', { session: false })"
+    neutralizing_mechanism: "SESSION_GUARD"

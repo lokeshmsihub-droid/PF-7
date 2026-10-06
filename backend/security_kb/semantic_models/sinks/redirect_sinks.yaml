@@ -1,0 +1,26 @@
+id: "SNK-OPEN-REDIR"
+name: "HTTP Redirection & Location Header Sinks"
+weakness_ref: "CWE-862"
+vulnerability_class: "OPEN_REDIRECT"
+description: "HTTP response redirects forwarding clients to unvalidated external URLs"
+model_version: "1.0.0"
+status: "APPROVED"
+last_reviewed: "2026-09-25"
+languages:
+  - "javascript"
+  - "typescript"
+  - "python"
+frameworks:
+  - "express"
+  - "nextjs"
+  - "fastapi"
+signatures:
+  - pattern: "res.redirect($URL)"
+    vulnerable_arguments: [0]
+    target_library: "express"
+  - pattern: "redirect($URL)"
+    vulnerable_arguments: [0]
+    target_library: "next/navigation"
+  - pattern: "RedirectResponse(url=$URL)"
+    vulnerable_arguments: [0]
+    target_library: "fastapi.responses"

@@ -1,0 +1,37 @@
+id: "SNK-SSRF-REQ"
+name: "Outbound HTTP Client Sinks"
+weakness_ref: "CWE-918"
+vulnerability_class: "SSRF"
+description: "Network HTTP clients making outbound web requests vulnerable to SSRF"
+languages:
+  - "javascript"
+  - "typescript"
+  - "python"
+libraries:
+  - "node-fetch"
+  - "axios"
+  - "urllib"
+  - "requests"
+  - "httpx"
+signatures:
+  - pattern: "fetch($URL, ...)"
+    vulnerable_arguments: [0]
+    target_library: "global"
+  - pattern: "axios.get($URL, ...)"
+    vulnerable_arguments: [0]
+    target_library: "axios"
+  - pattern: "axios.post($URL, ...)"
+    vulnerable_arguments: [0]
+    target_library: "axios"
+  - pattern: "axios($URL, ...)"
+    vulnerable_arguments: [0]
+    target_library: "axios"
+  - pattern: "requests.get($URL, ...)"
+    vulnerable_arguments: [0]
+    target_library: "requests"
+  - pattern: "requests.post($URL, ...)"
+    vulnerable_arguments: [0]
+    target_library: "requests"
+  - pattern: "httpx.get($URL, ...)"
+    vulnerable_arguments: [0]
+    target_library: "httpx"

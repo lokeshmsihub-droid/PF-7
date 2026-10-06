@@ -1,0 +1,31 @@
+# Universal Weakness Definition: SQL Injection
+# Language-agnostic security vulnerability concept
+
+weakness_id: "CWE-89"
+name: "Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+category: "INJECTION"
+abstraction: "Base"
+
+executive_summary: |
+  SQL injection occurs when untrusted user input is concatenated directly into a dynamic SQL query,
+  allowing an attacker to bypass authentication, read confidential data, corrupt records, or execute
+  administrative operations on the underlying database server.
+
+standards_mapping:
+  cwe: "CWE-89"
+  owasp_top10_2025: "A05:2025-Injection"
+  owasp_top10_2021: "A03:2021-Injection"
+  owasp_asvs_5: "V5.3.1"
+  owasp_wstg_4: "WSTG-INPV-05"
+  nist_ssdf_1_1: "PW.5.1"
+
+theoretical_attack_vectors:
+  - "Authentication Bypass: ' OR 1=1 --"
+  - "Data Exfiltration: UNION SELECT username, password_hash FROM users"
+  - "Blind SQL Injection: Boolean-based or Time-based heavy queries (pg_sleep)"
+  - "Remote Code Execution: xp_cmdshell (SQL Server) or COPY PROGRAM (PostgreSQL)"
+
+neutralizing_principles:
+  primary: "Parameterized queries with prepared statements"
+  secondary: "ORM type-safe query builders (when avoiding raw unsafe escape queries)"
+  prohibited: "Ad-hoc blacklisting of keywords like 'SELECT' or 'DROP'"

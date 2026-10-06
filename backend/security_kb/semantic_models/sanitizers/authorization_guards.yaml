@@ -1,0 +1,21 @@
+id: "SAN-AUTHZ-GUARD"
+name: "Authorization, RBAC & Tenant Isolation Guards"
+neutralizes_vulnerabilities:
+  - "AUTHORIZATION"
+description: "Fine-grained access controls: resource ownership verification (req.user.id === resource.ownerId), RBAC role checks, and tenant isolation"
+model_version: "1.0.0"
+status: "APPROVED"
+last_reviewed: "2026-09-25"
+languages:
+  - "javascript"
+  - "typescript"
+  - "python"
+signatures:
+  - pattern: "resource.ownerId === session.user.id"
+    neutralizing_mechanism: "ALLOWLIST_VALIDATION"
+  - pattern: "requireRole(['ADMIN', 'SUPERADMIN'], session.user.role)"
+    neutralizing_mechanism: "RBAC_CHECK"
+  - pattern: "where: { id: resourceId, tenantId: session.tenantId }"
+    neutralizing_mechanism: "TENANT_CHECK"
+  - pattern: "if (!can(session.user, 'DELETE', resource)) throw new ForbiddenError()"
+    neutralizing_mechanism: "RBAC_CHECK"

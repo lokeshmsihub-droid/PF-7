@@ -1,0 +1,30 @@
+id: "SNK-PATH-FS"
+name: "Filesystem Access Path Sinks"
+weakness_ref: "CWE-22"
+vulnerability_class: "PATH_TRAVERSAL"
+description: "Filesystem I/O operations accepting path parameters susceptible to directory traversal"
+languages:
+  - "javascript"
+  - "typescript"
+  - "python"
+libraries:
+  - "fs"
+  - "fs/promises"
+  - "open"
+  - "send_from_directory"
+signatures:
+  - pattern: "fs.readFile($PATH, ...)"
+    vulnerable_arguments: [0]
+    target_library: "fs"
+  - pattern: "fs.readFileSync($PATH, ...)"
+    vulnerable_arguments: [0]
+    target_library: "fs"
+  - pattern: "fs.writeFile($PATH, ...)"
+    vulnerable_arguments: [0]
+    target_library: "fs"
+  - pattern: "fs.createReadStream($PATH, ...)"
+    vulnerable_arguments: [0]
+    target_library: "fs"
+  - pattern: "open($PATH, ...)"
+    vulnerable_arguments: [0]
+    target_library: "builtins"

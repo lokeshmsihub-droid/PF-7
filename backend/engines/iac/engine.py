@@ -75,16 +75,36 @@ class NativeIaCEngine(NativeSecurityEngine):
 
         # 1. Discover target files
         candidate_files: List[Path] = []
+        EXCLUDED_IAC_DIRS = {
+            ".git", "node_modules", "venv", ".venv", "__pycache__",
+            ".terraform", ".tox", "data", "vulnerability_scans", "cached_repos",
+            "dist", "build", ".pytest_cache", ".scanner_cache", "coverage"
+        }
+        BINARY_EXTENSIONS = {
+            ".pyc", ".pyo", ".pyd", ".so", ".dylib", ".class", ".exe",
+            ".bin", ".tar", ".gz", ".zip", ".png", ".jpg", ".jpeg", ".pdf"
+        }
+
         if base_path.is_file():
             candidate_files.append(base_path)
         else:
-            for root, _, files in os.walk(base_path):
-                if any(p in root for p in [".git", "node_modules", "venv", ".terraform", ".tox"]):
+            for root, dirs, files in os.walk(base_path):
+                dirs[:] = [d for d in dirs if d not in EXCLUDED_IAC_DIRS and not d.startswith(".git")]
+                if any(p in root for p in EXCLUDED_IAC_DIRS):
                     continue
                 for f in files:
                     p = Path(root) / f
-                    # Fast extension check
-                    if p.suffix.lower() in {".tf", ".tfvars", ".json", ".yaml", ".yml", ".dockerfile"} or p.name.lower().startswith("dockerfile"):
+                    if p.suffix.lower() in BINARY_EXTENSIONS:
+                        continue
+                    if "scan-" in p.name and p.suffix.lower() == ".json":
+                        continue
+
+                    is_dockerfile = (
+                        p.name.lower() == "dockerfile"
+                        or p.suffix.lower() == ".dockerfile"
+                        or (p.name.lower().startswith("dockerfile.") and p.suffix.lower() not in {".py", ".pyc", ".js", ".ts", ".json", ".yaml", ".yml", ".md", ".txt", ".html", ".sh"})
+                    )
+                    if p.suffix.lower() in {".tf", ".tfvars", ".json", ".yaml", ".yml", ".dockerfile"} or is_dockerfile:
                         candidate_files.append(p)
 
         # 2. Parse resources by detected format

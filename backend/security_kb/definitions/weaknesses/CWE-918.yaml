@@ -1,0 +1,24 @@
+# Universal Weakness Definition: Server-Side Request Forgery (SSRF)
+weakness_id: "CWE-918"
+name: "Server-Side Request Forgery (SSRF)"
+category: "DATA_SECURITY"
+abstraction: "Base"
+
+executive_summary: |
+  SSRF occurs when an application receives a URL from an untrusted source and fetches the remote resource
+  without validating that the destination does not point to internal loopback interfaces (127.0.0.1, localhost),
+  cloud metadata services (169.254.169.254), or sensitive intranet services.
+
+standards_mapping:
+  cwe: "CWE-918"
+  owasp_top10_2025: "A05:2025-Injection"
+  owasp_top10_2021: "A10:2021-Server-Side Request Forgery"
+  owasp_api_security_2023: "API7:2023-SSRF"
+  owasp_asvs_5: "V5.3.8"
+  owasp_wstg_4: "WSTG-INPV-19"
+  nist_ssdf_1_1: "PW.5.1"
+
+neutralizing_principles:
+  primary: "Strict domain/URL allowlisting with DNS resolution pre-flight check"
+  secondary: "Block private IP ranges (RFC 1918) and cloud metadata endpoint (169.254.169.254)"
+  prohibited: "Blacklisting 'localhost' or '127.0.0.1' without resolving DNS redirects"

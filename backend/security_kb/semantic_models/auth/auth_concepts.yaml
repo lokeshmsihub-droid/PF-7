@@ -1,0 +1,72 @@
+# Universal Authentication & Authorization Semantics Model
+# Defines ontological entities and relationships for BOLA/IDOR and Access Control analysis
+
+model_id: "AUTH-ONTOLOGY-CORE"
+name: "Access Control & Authorization Ontology"
+model_version: "1.0.0"
+status: "APPROVED"
+last_reviewed: "2026-09-25"
+
+entities:
+  identity:
+    description: "The authenticated subject initiating the request"
+    properties:
+      - "user_id"
+      - "session_id"
+      - "client_id"
+      - "is_authenticated"
+    sources:
+      - "req.user"
+      - "session.user"
+      - "Depends(get_current_user)"
+
+  role:
+    description: "Hierarchical or RBAC security grouping assigned to an identity"
+    values:
+      - "ANONYMOUS"
+      - "USER"
+      - "MODERATOR"
+      - "ADMIN"
+      - "SUPERADMIN"
+
+  tenant:
+    description: "Multi-tenant boundary isolating customer data in SaaS architectures"
+    enforcement_patterns:
+      - "where: { tenantId: session.tenantId }"
+      - "query.filter(Model.tenant_id == current_user.tenant_id)"
+
+  resource:
+    description: "Target database entity or asset being accessed or manipulated"
+    attributes:
+      - "resource_id"
+      - "owner_id"
+      - "tenant_id"
+      - "classification"
+
+  permission:
+    description: "Authorized action that an identity may perform on a resource"
+    actions:
+      - "READ"
+      - "CREATE"
+      - "UPDATE"
+      - "DELETE"
+      - "ADMINISTER"
+
+control_checkpoints:
+  authentication_guard:
+    semantic_role: "Verifies validity of session and establishes Identity before handler executes"
+    failure_mode: "401 Unauthorized"
+    sanitizer_id: "SAN-AUTH-GUARD"
+
+  authorization_guard:
+    semantic_role: "Verifies Identity has Permission on Resource (e.g. Identity.id == Resource.owner_id OR Role in [ADMIN])"
+    failure_mode: "403 Forbidden"
+    sanitizer_id: "SAN-AUTHZ-GUARD"
+
+sensitive_operations:
+  - operation: "USER_DELETION"
+    requires: ["AUTHENTICATED", "ROLE_ADMIN"]
+  - operation: "PAYMENT_MUTATION"
+    requires: ["AUTHENTICATED", "OWNER_OR_ADMIN"]
+  - operation: "TENANT_SETTINGS"
+    requires: ["AUTHENTICATED", "TENANT_ADMIN"]

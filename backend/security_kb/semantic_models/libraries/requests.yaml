@@ -1,0 +1,19 @@
+library_id: "LIB-PY-REQUESTS"
+name: "Requests HTTP Client"
+ecosystem: "python"
+version_compatibility: ">=2.25.0 <=2.32.x"
+model_version: "1.0.0"
+status: "APPROVED"
+last_reviewed: "2026-09-25"
+description: "A simple, yet elegant, HTTP library for Python"
+
+semantic_mappings:
+  - method: "requests.get"
+    semantic_role: "SINK"
+    mapped_id: "SNK-SSRF-REQ"
+    vulnerable_args: [0]
+
+  - method: "requests.post"
+    semantic_role: "SINK"
+    mapped_id: "SNK-SSRF-REQ"
+    vulnerable_args: [0]

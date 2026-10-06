@@ -1,0 +1,81 @@
+# Authoritative OWASP Top 10 Standards Matrix
+# Current Version: OWASP Top 10:2025 (Released)
+# Supported Legacy Version: OWASP Top 10:2021
+# Tier 1 - Primary Authoritative Standard
+
+standard: "OWASP Top 10"
+version: "2025"
+current_version: "2025"
+current_status: "CURRENT"
+reference: "https://top10.owasp.org/2025/"
+
+categories_2025:
+  A01:2025:
+    id: "A01:2025"
+    name: "Broken Access Control"
+    description: "Failures that allow unauthorized users to view, edit, or delete unauthorized data or perform unauthorized functions."
+    related_cwes: ["CWE-862", "CWE-284", "CWE-639", "CWE-22"]
+    legacy_2021_mapping: "A01:2021"
+
+  A02:2025:
+    id: "A02:2025"
+    name: "Cryptographic Failures"
+    description: "Failures related to cryptography (or lack thereof), often leading to sensitive data exposure or system compromise."
+    related_cwes: ["CWE-259", "CWE-327", "CWE-331"]
+    legacy_2021_mapping: "A02:2021"
+
+  A03:2025:
+    id: "A03:2025"
+    name: "Software Supply Chain Failures"
+    description: "Vulnerabilities originating from third-party dependencies, unpinned libraries, compromised build pipelines, or untrusted registries."
+    related_cwes: ["CWE-1395", "CWE-1104", "CWE-506"]
+    legacy_2021_mapping: "A06:2021"
+
+  A04:2025:
+    id: "A04:2025"
+    name: "Insecure Design"
+    description: "Flaws resulting from missing or ineffective control design, threat modeling, or security architecture patterns."
+    related_cwes: ["CWE-209", "CWE-256", "CWE-522"]
+    legacy_2021_mapping: "A04:2021"
+
+  A05:2025:
+    id: "A05:2025"
+    name: "Injection"
+    description: "Application accepts untrusted data that is sent to an interpreter as part of a command or query (SQL, Command, NoSQL, LDAP, SSRF)."
+    related_cwes: ["CWE-89", "CWE-78", "CWE-79", "CWE-918"]
+    legacy_2021_mapping: "A03:2021"
+
+  A06:2025:
+    id: "A06:2025"
+    name: "Security Misconfiguration"
+    description: "Missing security hardening, unpatched flaws, unencrypted cloud storage, unneeded services, or default credentials."
+    related_cwes: ["CWE-16", "CWE-1004", "CWE-614"]
+    legacy_2021_mapping: "A05:2021"
+
+  A07:2025:
+    id: "A07:2025"
+    name: "Authentication Failures"
+    description: "Confirmation of the user's identity, authentication, and session management failures."
+    related_cwes: ["CWE-287", "CWE-384", "CWE-798"]
+    legacy_2021_mapping: "A07:2021"
+
+  A08:2025:
+    id: "A08:2025"
+    name: "Software and Data Integrity Failures"
+    description: "Code and infrastructure that does not protect against integrity violations, including insecure deserialization and unverified plugins."
+    related_cwes: ["CWE-502", "CWE-829", "CWE-494"]
+    legacy_2021_mapping: "A08:2021"
+
+  A09:2025:
+    id: "A09:2025"
+    name: "Security Logging and Monitoring Failures"
+    description: "Failures to detect, escalate, and alert on active breaches due to insufficient logging and monitoring."
+    related_cwes: ["CWE-778", "CWE-117"]
+    legacy_2021_mapping: "A09:2021"
+
+  A10:2025:
+    id: "A10:2025"
+    name: "Mishandling of Exceptional Conditions"
+    description: "Improper error handling, silent failures, unhandled exceptions exposing internal stack traces or corrupting state."
+    related_cwes: ["CWE-755", "CWE-248"]
+    legacy_2021_mapping: "A10:2021"

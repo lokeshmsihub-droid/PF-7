@@ -1,0 +1,21 @@
+id: "SAN-SSRF-GUARD"
+name: "SSRF Defense-in-Depth Sanitizers & Guards"
+neutralizes_vulnerabilities:
+  - "SSRF"
+description: "Defenses mitigating Server-Side Request Forgery including strict domain allowlists, protocol scheme enforcement, and RFC 1918 private IP blocking"
+model_version: "1.0.0"
+status: "APPROVED"
+last_reviewed: "2026-09-25"
+languages:
+  - "javascript"
+  - "typescript"
+  - "python"
+signatures:
+  - pattern: "isAllowedDomain(url, ALLOWLIST)"
+    neutralizing_mechanism: "ALLOWLIST_VALIDATION"
+  - pattern: "url.protocol === 'https:'"
+    neutralizing_mechanism: "SCHEME_VALIDATION"
+  - pattern: "isPrivateIp(resolvedIp) === false"
+    neutralizing_mechanism: "PRIVATE_IP_BLOCKING"
+  - pattern: "ipaddress.ip_address(ip).is_private == False"
+    neutralizing_mechanism: "PRIVATE_IP_BLOCKING"

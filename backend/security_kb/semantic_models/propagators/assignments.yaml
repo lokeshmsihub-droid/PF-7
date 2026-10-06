@@ -1,0 +1,27 @@
+id: "PROP-ASSIGN"
+name: "Variable Assignment & Variable Alias Propagator"
+category: "ASSIGNMENT"
+description: "Propagates taint across variable declarations, simple assignments, and multiple variable aliases (const b = a; const c = b)"
+model_version: "1.0.0"
+status: "APPROVED"
+last_reviewed: "2026-09-25"
+languages:
+  - "javascript"
+  - "typescript"
+  - "python"
+propagation_rules:
+  - mechanism: "VariableDeclarator"
+    from_target: "init"
+    to_target: "id"
+    ast_node_types: ["VariableDeclarator", "Assign"]
+    preserves_taint: true
+  - mechanism: "AssignmentExpression"
+    from_target: "right"
+    to_target: "left"
+    ast_node_types: ["AssignmentExpression", "AssignPattern"]
+    preserves_taint: true
+  - mechanism: "DestructuringAssignment"
+    from_target: "right"
+    to_target: "properties"
+    ast_node_types: ["ObjectPattern", "ArrayPattern"]
+    preserves_taint: true

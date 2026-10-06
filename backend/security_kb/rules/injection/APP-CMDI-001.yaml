@@ -1,0 +1,82 @@
+id: "APP-CMDI-001"
+name: "Untrusted Input Reaches System Command Execution"
+version: "1.0.0"
+status: "RELEASED"
+weakness_ref: "CWE-78"
+
+standards:
+  cwe: "CWE-78"
+  owasp_top10:
+    version: "2025"
+    category: "A05:2025-Injection"
+    name: "Injection"
+  legacy_owasp_mappings:
+    - version: "2021"
+      category: "A03:2021-Injection"
+      name: "Injection"
+  owasp_asvs: "V5.3.3"
+  owasp_wstg:
+    - "WSTG-INPV-12"
+  nist_ssdf: "PW.5.1"
+
+provenance:
+  source_tier: "Tier 1 - Primary Authoritative"
+  source_reference: "OWASP ASVS 5.0 Chapter 5 / MITRE CWE-78"
+  rule_owner: "Security Architecture Team"
+  created_date: "2026-09-25"
+  last_reviewed_date: "2026-09-25"
+  reviewer: "Principal Security Architect"
+
+applicability:
+  languages:
+    - "javascript"
+    - "typescript"
+  frameworks:
+    - "express"
+    - "nextjs"
+  environments:
+    - "production"
+    - "staging"
+  asset_types:
+    - "web_application"
+    - "api"
+
+semantics:
+  source_types:
+    - "SRC-HTTP-JS"
+  sink_types:
+    - "SNK-CMD-EXEC"
+
+detection:
+  taint_mode: true
+  pattern: "child_process.exec($CMD) | child_process.execSync($CMD)"
+  formula: "TAINT_FLOW(from=SRC-HTTP-JS, to=SNK-CMD-EXEC)"
+
+severity: "CRITICAL"
+gate_impact: "BLOCKING"
+confidence_basis: "EVIDENCE_DERIVED"
+supported_finding_states:
+  - "CONFIRMED"
+  - "POTENTIAL"
+  - "UNKNOWN"
+evidence_required:
+  - "source_location"
+  - "sink_location"
+  - "dataflow_path"
+
+validation:
+  positive_fixture_required: true
+  negative_fixture_required: true
+  fixtures_directory: "fixtures/rules/APP-CMDI-001"
+
+remediation:
+  guidance: "Avoid invoking shell interpreters. Use execFile or spawn with fixed executable paths and arguments passed as an array."
+  vulnerable_example: |
+    // Vulnerable: Shell execution with string interpolation
+    const host = req.query.host;
+    exec(`ping -c 4 ${host}`);
+  safe_example: |
+    // Safe: Invoking binary without shell interpreter
+    const host = req.query.host;
+    execFile('/bin/ping', ['-c', '4', host]);
+  automated_fix_supported: false

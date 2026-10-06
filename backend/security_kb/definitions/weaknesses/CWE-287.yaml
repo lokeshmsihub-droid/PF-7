@@ -1,0 +1,34 @@
+# Universal Weakness Definition: Improper Authentication
+# Language-agnostic security vulnerability concept
+
+weakness_id: "CWE-287"
+name: "Improper Authentication"
+category: "AUTHENTICATION"
+abstraction: "Base"
+
+executive_summary: |
+  Improper authentication occurs when an application does not adequately prove that an actor is who they
+  claim to be. This includes missing session verification on sensitive endpoints, flawed JWT signature
+  verification (e.g. accepting 'alg: none' or weak symmetric secrets), or failing to protect Server Actions
+  and API routes behind authentication middleware.
+
+standards_mapping:
+  cwe: "CWE-287"
+  owasp_top10_2025: "A07:2025-Authentication Failures"
+  owasp_top10_2021: "A07:2021-Identification and Authentication Failures"
+  owasp_asvs_5: "V2.1.1"
+  owasp_wstg_4: "WSTG-ATHN-01"
+  owasp_api_2023: "API2:2023-Broken Authentication"
+  nist_ssdf_1_1: "PW.1.1"
+
+theoretical_attack_vectors:
+  - "Unprotected Server Action invocation: Direct RPC dispatch without session verification"
+  - "JWT Algorithm Confusion: Forcing RS256 token verification against HMAC-SHA256 with public key"
+  - "Missing Auth Guard on Next.js Route Handler: Exposing internal management endpoints without middleware"
+  - "Credential stuffing / brute-force enabled due to missing rate limiting"
+
+neutralizing_principles:
+  primary: "Centralized authentication middleware or framework-level session validation (e.g., NextAuth, Lucia, Iron Session)"
+  secondary: "Strict cryptographic verification of session tokens with asymmetric keys and clock-skew tolerance"
+  tertiary: "Multi-factor authentication (MFA) enforcement on critical transactions"
+  prohibited: "Client-side only authentication checks or relying on unverified cookie values"

@@ -11,10 +11,11 @@ from typing import Optional
 
 
 class EphemeralWorkspace:
-    def __init__(self, tenant_id: str = "default-tenant", scan_id: Optional[str] = None, base_dir: str = "/tmp/platform-scans"):
+    def __init__(self, tenant_id: str = "default-tenant", scan_id: Optional[str] = None, base_dir: Optional[str] = None):
         self.tenant_id = tenant_id
         self.scan_id = scan_id or str(uuid.uuid4())
-        self.base_dir = Path(base_dir)
+        configured_base = base_dir or os.environ.get("SCAN_WORKSPACE_BASE_DIR", "/tmp/platform-scans")
+        self.base_dir = Path(configured_base)
         self.workspace_dir = self.base_dir / self.tenant_id / self.scan_id
         
         # Subdirectories
@@ -23,6 +24,15 @@ class EphemeralWorkspace:
         self.results_dir = self.workspace_dir / "results"
         self.logs_dir = self.workspace_dir / "logs"
         self.temp_dir = self.workspace_dir / "temporary"
+
+    def is_path_contained(self, target_path: Path) -> bool:
+        """Verify that a path or symlink resolves strictly within the repository workspace."""
+        try:
+            resolved_target = target_path.resolve()
+            resolved_repo = self.repo_dir.resolve()
+            return resolved_target == resolved_repo or str(resolved_target).startswith(str(resolved_repo) + os.sep)
+        except (OSError, RuntimeError):
+            return False
 
     def __enter__(self):
         self.create()

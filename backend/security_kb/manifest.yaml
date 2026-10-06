@@ -1,0 +1,134 @@
+# Security Knowledge Base Master Manifest
+# Governance: NIST SP 800-218 (SSDF 1.1) • Versioned Security Source of Truth
+# DO NOT EDIT DIRECTLY: Subject to security governance, schema validation, and change management.
+
+knowledge_base:
+  id: "SKB-ENTERPRISE-CORE"
+  name: "Native Security Platform Knowledge Base"
+  version: "1.0.0"
+  schema_version: "1.0.0"
+  effective_date: "2026-09-25"
+  release_state: "STABLE"
+  governance:
+    owner: "Security Engineering & Architecture Group"
+    approval_authority: "Chief Information Security Officer (CISO) / Lead AppSec Architect"
+    change_management: "PR-Gated • Mandatory Positive/Negative/Sanitizer/Regression Fixture Validation"
+    provenance_tiers_enforced: true
+
+# Authoritative Standards Releases & Status Ledger
+standards:
+  cwe:
+    name: "Common Weakness Enumeration"
+    authority: "MITRE Corporation"
+    version: "4.20"
+    release_date: "2026-04-30"
+    status: "CURRENT"
+    reference_url: "https://cwe.mitre.org/data/"
+    special_views:
+      - id: "1000"
+        name: "Research View"
+      - id: "1440"
+        name: "Hardware/AI Weakness View"
+
+  owasp_top10:
+    name: "OWASP Top 10"
+    authority: "OWASP Foundation"
+    current_version: "2025"
+    current_status: "CURRENT"
+    reference_url: "https://top10.owasp.org/2025/"
+    supported_versions:
+      - version: "2025"
+        status: "PRIMARY"
+      - version: "2021"
+        status: "LEGACY_SUPPORTED"
+
+  owasp_asvs:
+    name: "OWASP Application Security Verification Standard"
+    authority: "OWASP Foundation"
+    version: "5.0.0"
+    status: "STABLE_REFERENCE"
+    reference_url: "https://owasp.org/projects/asvs"
+    levels_supported:
+      - level: 1
+        scope: "Automated / Opportunistic"
+      - level: 2
+        scope: "Standard Enterprise / Sensitive Data"
+      - level: 3
+        scope: "High Assurance / Critical Infrastructure"
+
+  owasp_api_security:
+    name: "OWASP API Security Top 10"
+    authority: "OWASP Foundation"
+    version: "2023"
+    status: "VERSIONED_RELEASE"
+    reference_url: "https://api-security.owasp.org/editions/2023/en/0x11-t10/"
+
+  owasp_wstg:
+    name: "OWASP Web Security Testing Guide"
+    authority: "OWASP Foundation"
+    version: "4.2"
+    status: "VERSIONED_RELEASE"
+    development_track: "5.0-dev"
+    reference_url: "https://owasp.org/projects/web-security-testing-guide"
+
+  nist_ssdf:
+    name: "NIST Secure Software Development Framework"
+    authority: "National Institute of Standards and Technology (NIST)"
+    version: "1.1"
+    publication: "NIST Special Publication 800-218"
+    status: "CURRENT_PUBLISHED_BASELINE"
+    reference_url: "https://csrc.nist.gov/pubs/sp/800/218/final"
+
+# Registered Rule Packs and Component Versions
+rule_packs:
+  application_core:
+    version: "1.0.0"
+    description: "Universal language-agnostic and multi-ecosystem application layer vulnerability rules"
+    status: "ACTIVE"
+  api_security:
+    version: "1.0.0"
+    description: "OWASP API Top 10 (2023) detection rules for REST, GraphQL, and JSON-RPC endpoints"
+    status: "ACTIVE"
+  frameworks_modern_web:
+    version: "1.0.0"
+    description: "Modern framework rules targeting Next.js, React, Express, FastAPI, and Django"
+    status: "ACTIVE"
+  dependency_sca:
+    version: "1.1.0"
+    description: "Software supply chain, lockfile cataloging, and CVE/GHSA version matching"
+    status: "ACTIVE"
+  secrets_entropy:
+    version: "1.2.0"
+    description: "Multi-signal Shannon entropy, regex signatures, and test-context suppression"
+    status: "ACTIVE"
+  infrastructure_iac:
+    version: "1.0.0"
+    description: "Containerfile, Dockerfile, Terraform, and Kubernetes policy verification"
+    status: "ACTIVE"
+
+# Provenance Tier Hierarchy (Requirement #30)
+provenance_hierarchy:
+  tier_1:
+    classification: "Primary Authoritative Sources"
+    sources:
+      - "MITRE CWE"
+      - "OWASP ASVS"
+      - "OWASP WSTG"
+      - "OWASP API Security"
+      - "NIST SSDF"
+      - "Language/Framework Security Specifications (RFCs, PEPs, TC39)"
+  tier_2:
+    classification: "Security Intelligence & Advisory Feeds"
+    sources:
+      - "CVE (Common Vulnerabilities and Exposures)"
+      - "GHSA (GitHub Security Advisories)"
+      - "OSV (Open Source Vulnerabilities)"
+      - "CISA Known Exploited Vulnerabilities (KEV)"
+  tier_3:
+    classification: "Curated Security Research"
+    sources:
+      - "Peer-Reviewed Security Papers"
+      - "Trusted Research Labs (Google Project Zero, NCC Group, Trail of Bits)"
+  tier_4:
+    classification: "AI-Assisted Drafting (Non-Authoritative)"
+    policy: "Advisory only. Candidate rule drafting, test-fixture synthesis, and remediation explanation. NEVER auto-promoted without Tier 1-3 validation and human sign-off."

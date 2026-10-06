@@ -1,0 +1,35 @@
+id: "SNK-CMD-EXEC"
+name: "Operating System Command Execution Sinks"
+weakness_ref: "CWE-78"
+vulnerability_class: "COMMAND_INJECTION"
+description: "Process execution and shell invocation methods susceptible to command injection"
+languages:
+  - "javascript"
+  - "typescript"
+  - "python"
+libraries:
+  - "child_process"
+  - "subprocess"
+  - "os"
+signatures:
+  - pattern: "child_process.exec($CMD, ...)"
+    vulnerable_arguments: [0]
+    target_library: "child_process"
+  - pattern: "child_process.execSync($CMD, ...)"
+    vulnerable_arguments: [0]
+    target_library: "child_process"
+  - pattern: "child_process.spawn($CMD, ... { shell: true })"
+    vulnerable_arguments: [0]
+    target_library: "child_process"
+  - pattern: "subprocess.Popen($CMD, ... shell=True)"
+    vulnerable_arguments: [0]
+    target_library: "subprocess"
+  - pattern: "subprocess.run($CMD, ... shell=True)"
+    vulnerable_arguments: [0]
+    target_library: "subprocess"
+  - pattern: "os.system($CMD)"
+    vulnerable_arguments: [0]
+    target_library: "os"
+  - pattern: "os.popen($CMD)"
+    vulnerable_arguments: [0]
+    target_library: "os"

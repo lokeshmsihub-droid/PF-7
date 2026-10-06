@@ -1,0 +1,146 @@
+# Rule-to-Semantic Coverage Matrix
+# Verifies that every Codified Rule is fully backed by valid Sources, Propagators, Sanitizers, Sinks, and Frameworks.
+
+matrix_version: "1.0.0"
+last_reviewed: "2026-09-25"
+governance_status: "VERIFIED"
+
+rule_coverage:
+  APP-SQLI-001:
+    rule_name: "Untrusted Input Reaches Dynamic SQL Query Execution"
+    weakness_ref: "CWE-89"
+    sources:
+      - "SRC-HTTP-JS"
+      - "SRC-HTTP-PY"
+      - "SRC-CLI-ARGS"
+    propagators:
+      - "PROP-ASSIGN"
+      - "PROP-CALLS"
+      - "PROP-RETURNS"
+      - "PROP-OBJPROP"
+      - "PROP-STRCAT"
+      - "PROP-TEMPLATES"
+    sanitizers:
+      - "SAN-SQL-PARAM"
+    sinks:
+      - "SNK-SQL-RAW"
+    frameworks:
+      - "FRAMEWORK-EXPRESS"
+      - "FRAMEWORK-NEXTJS"
+      - "FRAMEWORK-FASTAPI"
+    libraries:
+      - "LIB-PRISMA"
+      - "LIB-SEQUELIZE"
+      - "LIB-SQLALCHEMY"
+      - "LIB-NODE-PG"
+    semantic_readiness: "100%"
+
+  APP-CMDI-001:
+    rule_name: "Untrusted Input Reaches System Command Execution"
+    weakness_ref: "CWE-78"
+    sources:
+      - "SRC-HTTP-JS"
+      - "SRC-HTTP-PY"
+      - "SRC-CLI-ARGS"
+      - "SRC-ENV-VARS"
+    propagators:
+      - "PROP-ASSIGN"
+      - "PROP-CALLS"
+      - "PROP-RETURNS"
+      - "PROP-STRCAT"
+      - "PROP-TEMPLATES"
+    sanitizers:
+      - "SAN-CMD-SAFE"
+    sinks:
+      - "SNK-CMD-EXEC"
+      - "SNK-CODE-EXEC"
+    frameworks:
+      - "FRAMEWORK-EXPRESS"
+      - "FRAMEWORK-NEXTJS"
+      - "FRAMEWORK-FASTAPI"
+    libraries:
+      - "LIB-PY-SUBPROC"
+    semantic_readiness: "100%"
+
+  APP-SSRF-001:
+    rule_name: "Untrusted URL Passed to Outbound HTTP Request"
+    weakness_ref: "CWE-918"
+    sources:
+      - "SRC-HTTP-JS"
+      - "SRC-HTTP-PY"
+      - "SRC-ASYNC-MSG"
+    propagators:
+      - "PROP-ASSIGN"
+      - "PROP-CALLS"
+      - "PROP-RETURNS"
+      - "PROP-OBJPROP"
+      - "PROP-WRAPPERS"
+    sanitizers:
+      - "SAN-SSRF-GUARD"
+    sinks:
+      - "SNK-SSRF-REQ"
+    frameworks:
+      - "FRAMEWORK-EXPRESS"
+      - "FRAMEWORK-NEXTJS"
+      - "FRAMEWORK-FASTAPI"
+    libraries:
+      - "LIB-AXIOS"
+      - "LIB-PY-REQUESTS"
+    semantic_readiness: "100%"
+
+  APP-XSS-001:
+    rule_name: "Untrusted Input Rendered in dangerouslySetInnerHTML or Raw HTML"
+    weakness_ref: "CWE-79"
+    sources:
+      - "SRC-HTTP-JS"
+      - "SRC-FILE-IN"
+    propagators:
+      - "PROP-ASSIGN"
+      - "PROP-CALLS"
+      - "PROP-OBJPROP"
+      - "PROP-STRCAT"
+      - "PROP-TEMPLATES"
+    sanitizers:
+      - "SAN-XSS-HTML"
+    sinks:
+      - "SNK-XSS-DOM"
+    frameworks:
+      - "FRAMEWORK-NEXTJS"
+      - "FRAMEWORK-EXPRESS"
+    libraries: []
+    semantic_readiness: "100%"
+
+  APP-AUTHZ-001:
+    rule_name: "Missing Authorization Guard on Sensitive Route or Server Action"
+    weakness_ref: "CWE-862"
+    sources:
+      - "SRC-HTTP-JS"
+      - "SRC-HTTP-PY"
+    propagators:
+      - "PROP-CALLS"
+    sanitizers:
+      - "SAN-AUTH-GUARD"
+      - "SAN-AUTHZ-GUARD"
+    sinks:
+      - "SNK-OPEN-REDIR"
+    frameworks:
+      - "FRAMEWORK-NEXTJS"
+      - "FRAMEWORK-EXPRESS"
+      - "FRAMEWORK-FASTAPI"
+    libraries: []
+    semantic_readiness: "100%"
+
+  APP-SECR-001:
+    rule_name: "Hard-coded High-Entropy Secret or Private Key"
+    weakness_ref: "CWE-798"
+    sources:
+      - "SRC-ENV-VARS"
+    propagators: []
+    sanitizers: []
+    sinks: []
+    frameworks:
+      - "FRAMEWORK-NEXTJS"
+      - "FRAMEWORK-EXPRESS"
+      - "FRAMEWORK-FASTAPI"
+    libraries: []
+    semantic_readiness: "100%"

@@ -1,0 +1,22 @@
+id: "PROP-CALLS"
+name: "Inter-procedural Function Argument Call Propagator"
+category: "FUNCTION_CALL"
+description: "Propagates taint from argument call sites to formal parameters of callee functions (getUser(userId) -> function getUser(id))"
+model_version: "1.0.0"
+status: "APPROVED"
+last_reviewed: "2026-09-25"
+languages:
+  - "javascript"
+  - "typescript"
+  - "python"
+propagation_rules:
+  - mechanism: "CallArgumentToParameter"
+    from_target: "arguments[i]"
+    to_target: "params[i]"
+    ast_node_types: ["CallExpression", "Call"]
+    preserves_taint: true
+  - mechanism: "MethodCallTargetReceiver"
+    from_target: "arguments[i]"
+    to_target: "callee.params[i]"
+    ast_node_types: ["CallExpression"]
+    preserves_taint: true

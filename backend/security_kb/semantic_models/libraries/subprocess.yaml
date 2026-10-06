@@ -1,0 +1,25 @@
+library_id: "LIB-PY-SUBPROC"
+name: "Python Subprocess Module"
+ecosystem: "python"
+version_compatibility: ">=3.8 <=3.13"
+model_version: "1.0.0"
+status: "APPROVED"
+last_reviewed: "2026-09-25"
+description: "Subprocess management module in Python standard library"
+
+semantic_mappings:
+  - method: "subprocess.Popen"
+    semantic_role: "SINK"
+    mapped_id: "SNK-CMD-EXEC"
+    vulnerable_args: [0]
+    notes: "Particularly dangerous when shell=True with untrusted string"
+
+  - method: "subprocess.run"
+    semantic_role: "SINK"
+    mapped_id: "SNK-CMD-EXEC"
+    vulnerable_args: [0]
+
+  - method: "subprocess.run([args], shell=False)"
+    semantic_role: "SANITIZER"
+    mapped_id: "SAN-CMD-SAFE"
+    notes: "Array invocation without shell avoids command line shell evaluation"

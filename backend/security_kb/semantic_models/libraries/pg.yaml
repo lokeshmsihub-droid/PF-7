@@ -1,0 +1,16 @@
+library_id: "LIB-NODE-PG"
+name: "node-postgres"
+ecosystem: "javascript"
+version_compatibility: ">=8.0.0 <=8.13.x"
+model_version: "1.0.0"
+status: "APPROVED"
+last_reviewed: "2026-09-25"
+description: "Non-blocking PostgreSQL client for Node.js"
+
+semantic_mappings:
+  - method: "client.query"
+    semantic_role: "SINK"
+    mapped_id: "SNK-SQL-RAW"
+    vulnerable_args: [0]
+    safe_alternatives: ["client.query(sql, valuesArray)"]
+    notes: "Invoking with single string containing concatenation is vulnerable; supplying values array parameterizes the query"

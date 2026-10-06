@@ -1,0 +1,22 @@
+id: "SAN-SQL-PARAM"
+name: "SQL Parameterized Query Sanitizer"
+neutralizes_vulnerabilities:
+  - "SQL_INJECTION"
+description: "Prepared statements and tagged templates that bind user input separately from the SQL command AST"
+languages:
+  - "javascript"
+  - "typescript"
+  - "python"
+libraries:
+  - "pg"
+  - "prisma"
+  - "mysql2"
+  - "sqlite3"
+  - "psycopg2"
+signatures:
+  - pattern: "client.query($SQL, [$VALS])"
+    neutralizing_mechanism: "PARAMETERIZED_BINDING"
+  - pattern: "prisma.$queryRaw`SELECT ... ${$VALS}`"
+    neutralizing_mechanism: "PARAMETERIZED_BINDING"
+  - pattern: "cursor.execute($SQL, ($VALS,))"
+    neutralizing_mechanism: "PARAMETERIZED_BINDING"

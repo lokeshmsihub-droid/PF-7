@@ -1,0 +1,35 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://security-platform.internal/schemas/library_model.schema.json",
+  "title": "LibraryModelDefinition",
+  "type": "object",
+  "required": ["library_id", "name", "ecosystem", "version_compatibility", "semantic_mappings"],
+  "properties": {
+    "library_id": { "type": "string", "pattern": "^LIB-[A-Z0-9_-]+$" },
+    "name": { "type": "string" },
+    "ecosystem": { "type": "string" },
+    "version_compatibility": { "type": "string" },
+    "model_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "status": { "type": "string", "enum": ["DRAFT", "APPROVED", "DEPRECATED", "RETIRED"] },
+    "last_reviewed": { "type": "string" },
+    "description": { "type": "string" },
+    "semantic_mappings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["method", "semantic_role", "mapped_id"],
+        "properties": {
+          "method": { "type": "string" },
+          "semantic_role": {
+            "type": "string",
+            "enum": ["SOURCE", "SINK", "SANITIZER", "PROPAGATOR"]
+          },
+          "mapped_id": { "type": "string" },
+          "vulnerable_args": { "type": "array", "items": { "type": "integer" } },
+          "safe_alternatives": { "type": "array", "items": { "type": "string" } },
+          "notes": { "type": "string" }
+        }
+      }
+    }
+  }
+}

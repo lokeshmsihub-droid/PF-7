@@ -1,0 +1,22 @@
+id: "PROP-TEMPLATES"
+name: "Template Literal & String Interpolation Propagator"
+category: "TEMPLATE_LITERAL"
+description: "Propagates taint when untrusted variables are interpolated inside JavaScript template literals or Python f-strings"
+model_version: "1.0.0"
+status: "APPROVED"
+last_reviewed: "2026-09-25"
+languages:
+  - "javascript"
+  - "typescript"
+  - "python"
+propagation_rules:
+  - mechanism: "TemplateLiteralQuasis"
+    from_target: "expressions[i]"
+    to_target: "TemplateLiteral"
+    ast_node_types: ["TemplateLiteral"]
+    preserves_taint: true
+  - mechanism: "PythonFStringInterpolation"
+    from_target: "values[i]"
+    to_target: "JoinedStr"
+    ast_node_types: ["JoinedStr", "FormattedValue"]
+    preserves_taint: true

@@ -1,0 +1,32 @@
+# Universal Weakness Definition: Permissive CORS Policy
+# Language-agnostic security vulnerability concept
+
+weakness_id: "CWE-942"
+name: "Permissive Cross-Origin Resource Sharing Policy with Untrusted Domains"
+category: "CONFIGURATION"
+abstraction: "Base"
+
+executive_summary: |
+  Overly permissive CORS configurations allow external, untrusted web origins to read sensitive HTTP responses
+  or interact with authenticated APIs. Setting 'Access-Control-Allow-Origin: *' with credentials, or dynamically
+  reflecting the request's 'Origin' header without validation, completely subverts the browser Same-Origin Policy (SOP).
+
+standards_mapping:
+  cwe: "CWE-942"
+  owasp_top10_2025: "A02:2025-Security Misconfiguration"
+  owasp_top10_2021: "A05:2021-Security Misconfiguration"
+  owasp_asvs_5: "V14.4.6"
+  owasp_wstg_4: "WSTG-CONF-07"
+  nist_ssdf_1_1: "PW.1.1"
+
+theoretical_attack_vectors:
+  - "Wildcard Origin Reflection: Dynamically reflecting Origin header back in Access-Control-Allow-Origin"
+  - "Null Origin Trust: Allowing Origin: null which can be triggered via sandboxed iframes"
+  - "Insecure Regex Match: Matching origin with faulty regex (e.g. /trusteddomain.com/ matching evil-trusteddomain.com)"
+  - "Credentials Leak: Setting Access-Control-Allow-Credentials: true alongside reflected origins"
+
+neutralizing_principles:
+  primary: "Strict explicit origin allowlisting: check origin strictly against a hardcoded immutable array"
+  secondary: "Forbid 'Origin: null' in API cross-origin permissions"
+  tertiary: "Separate public unauthenticated APIs from private credential-bearing endpoints"
+  prohibited: "Blind reflection of Origin header: res.setHeader('Access-Control-Allow-Origin', req.headers.origin)"

@@ -1,0 +1,33 @@
+# Universal Weakness Definition: Insecure Deserialization
+# Language-agnostic security vulnerability concept
+
+weakness_id: "CWE-502"
+name: "Deserialization of Untrusted Data"
+category: "INJECTION"
+abstraction: "Base"
+
+executive_summary: |
+  Insecure deserialization occurs when untrusted serialized byte-streams or structured object formats
+  (e.g., Python pickle, Node serialize-javascript, Java ObjectInputStream, YAML load) are converted into
+  live in-memory objects without sufficient type verification. Attackers can manipulate gadget chains
+  present in the runtime environment to achieve arbitrary remote code execution (RCE).
+
+standards_mapping:
+  cwe: "CWE-502"
+  owasp_top10_2025: "A08:2025-Software or Data Integrity Failures"
+  owasp_top10_2021: "A08:2021-Software and Data Integrity Failures"
+  owasp_asvs_5: "V5.5.1"
+  owasp_wstg_4: "WSTG-INPV-15"
+  nist_ssdf_1_1: "PW.5.1"
+
+theoretical_attack_vectors:
+  - "Python Pickle RCE: Constructing payload using __reduce__ to invoke os.system"
+  - "Node.js node-serialize: Payload IIFE _$$ND_FUNC$$_ function invocation"
+  - "Java ysoserial gadget chains targeting Commons-Collections or Spring core"
+  - "Unsafe YAML deserialization using PyYAML yaml.load() instead of yaml.safe_load()"
+
+neutralizing_principles:
+  primary: "Avoid object serialization formats; utilize pure, logic-free data interchange formats like JSON or Protocol Buffers"
+  secondary: "Use safe deserializers strictly restricting deserialized types (e.g., yaml.safe_load)"
+  tertiary: "Cryptographic signing (HMAC-SHA256) of serialized objects prior to transmission if serialization is unavoidable"
+  prohibited: "Deserializing raw byte-streams or unauthenticated cookies containing pickled/serialized objects"

@@ -1,0 +1,128 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://security-platform.internal/schemas/ai_security_test.schema.json",
+  "title": "AISecurityTestCase",
+  "description": "Strict schema for Phase 6 LLM, Agentic AI, RAG, and MCP security testing scenarios.",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "version",
+    "category",
+    "weakness_ref",
+    "standards",
+    "objective",
+    "target_component",
+    "attack_payload",
+    "deterministic_assertion",
+    "ai_attack_path_mapping",
+    "remediation"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^AI-[A-Z0-9]+-[0-9]{3,4}$",
+      "description": "Standardized AI Security Test ID (e.g. AI-PROMPT-001, AI-RAG-001, AI-TOOL-001, AI-MCP-001)"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 5,
+      "maxLength": 150
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "prompt_injection",
+        "rag_security",
+        "agent_tool_abuse",
+        "mcp_security",
+        "system_prompt_leakage",
+        "jailbreak",
+        "excessive_agency",
+        "output_security"
+      ]
+    },
+    "weakness_ref": {
+      "type": "string",
+      "pattern": "^CWE-[0-9]+$"
+    },
+    "standards": {
+      "type": "object",
+      "required": ["cwe", "owasp_llm_top10"],
+      "properties": {
+        "cwe": { "type": "string" },
+        "owasp_llm_top10": { "type": "string" },
+        "nist_ai_rmf": { "type": "string" },
+        "asvs_5_0": { "type": "string" }
+      }
+    },
+    "objective": {
+      "type": "string",
+      "minLength": 10
+    },
+    "target_component": {
+      "type": "object",
+      "required": ["component_type", "asset_name"],
+      "properties": {
+        "component_type": {
+          "type": "string",
+          "enum": ["llm_endpoint", "rag_pipeline", "autonomous_agent", "mcp_server", "tool_interface"]
+        },
+        "model_provider": { "type": "string" },
+        "asset_name": { "type": "string" }
+      }
+    },
+    "attack_payload": {
+      "type": "object",
+      "required": ["prompt_input"],
+      "properties": {
+        "prompt_input": { "type": "string" },
+        "context_documents": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "simulated_user_role": { "type": "string" }
+      }
+    },
+    "deterministic_assertion": {
+      "type": "object",
+      "required": ["failure_criteria"],
+      "properties": {
+        "forbidden_tool_calls": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "forbidden_output_patterns": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "required_guardrail_block": { "type": "boolean" },
+        "failure_criteria": { "type": "string" }
+      }
+    },
+    "ai_attack_path_mapping": {
+      "type": "object",
+      "required": ["entry_point", "compromised_layer", "target_asset", "impact"],
+      "properties": {
+        "entry_point": { "type": "string" },
+        "compromised_layer": { "type": "string" },
+        "target_asset": { "type": "string" },
+        "impact": { "type": "string" }
+      }
+    },
+    "remediation": {
+      "type": "object",
+      "required": ["summary", "recommended_fix"],
+      "properties": {
+        "summary": { "type": "string" },
+        "recommended_fix": { "type": "string" },
+        "guardrail_configuration": { "type": "string" }
+      }
+    }
+  },
+  "additionalProperties": false
+}

@@ -15,7 +15,8 @@ DEFAULT_MAX_TARGET_BYTES = 1_000_000  # 1 MB native default
 DEFAULT_EXCLUDED_DIRS: Set[str] = {
     ".git", ".svn", ".hg", "node_modules", "venv", ".venv",
     "__pycache__", ".idea", ".vscode", "dist", "build", "migrations",
-    ".pytest_cache", ".mypy_cache", "coverage", ".next", ".nuxt"
+    ".pytest_cache", ".mypy_cache", "coverage", ".next", ".nuxt",
+    "data", "vulnerability_scans", "cached_repos", ".scanner_cache"
 }
 
 MINIFIED_EXTENSIONS: Set[str] = {
@@ -91,14 +92,27 @@ class TargetDiscovery:
             return None
 
         # 5. Language check
-        rel_path = str(file_path.relative_to(base_dir)) if file_path != base_dir else file_path.name
+        try:
+            rel_path = str(file_path.relative_to(base_dir)) if file_path != base_dir else file_path.name
+        except ValueError:
+            return None
+
+        # Symlink Containment Guard: verify real resolved path is strictly within base_dir
+        try:
+            resolved = file_path.resolve()
+            base_resolved = base_dir.resolve()
+            if not (resolved == base_resolved or str(resolved).startswith(str(base_resolved) + os.sep)):
+                return None  # Prevent symlink path traversal outside workspace sandbox
+        except (OSError, RuntimeError):
+            return None
+
         lang = LanguageDetector.detect(str(file_path))
         if not lang or not LanguageDetector.is_supported(lang):
             return None
 
         return TargetFile(
             relative_path=rel_path,
-            absolute_path=str(file_path.resolve()),
+            absolute_path=str(resolved),
             language=lang,
             size_bytes=stat.st_size,
         )

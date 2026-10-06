@@ -146,6 +146,7 @@ class CorrelationService:
                 matching_change = self.db.query(ChangeORM).filter_by(change_id=change_ids[0], tenant_id=tenant_id).first()
                 if matching_change:
                     method = "COMMIT_SHA_MATCH"
+                    evidence = f"Test commit {test.commit_id} matches change {matching_change.change_id}"
             # Direct match against ChangeORM commit / external_id
             if not matching_change and test.commit_id:
                 matching_change = self.db.query(ChangeORM).filter(

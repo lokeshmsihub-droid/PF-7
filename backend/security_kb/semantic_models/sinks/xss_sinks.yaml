@@ -1,0 +1,25 @@
+id: "SNK-XSS-DOM"
+name: "HTML Output & DOM Rendering Sinks"
+weakness_ref: "CWE-79"
+vulnerability_class: "XSS"
+description: "Direct DOM mutation and server-rendered HTML response methods susceptible to Cross-Site Scripting"
+languages:
+  - "javascript"
+  - "typescript"
+frameworks:
+  - "react"
+  - "nextjs"
+  - "express"
+signatures:
+  - pattern: "dangerouslySetInnerHTML={{ __html: $UNTRUSTED }}"
+    vulnerable_arguments: [0]
+    target_library: "react"
+  - pattern: "element.innerHTML = $UNTRUSTED"
+    vulnerable_arguments: [0]
+    target_library: "dom"
+  - pattern: "document.write($UNTRUSTED)"
+    vulnerable_arguments: [0]
+    target_library: "dom"
+  - pattern: "res.send($HTML)"
+    vulnerable_arguments: [0]
+    target_library: "express"

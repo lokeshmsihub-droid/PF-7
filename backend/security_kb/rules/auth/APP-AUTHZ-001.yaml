@@ -1,0 +1,86 @@
+id: "APP-AUTHZ-001"
+name: "Missing Authorization Guard on Sensitive Route or Server Action"
+version: "1.0.0"
+status: "RELEASED"
+weakness_ref: "CWE-862"
+
+standards:
+  cwe: "CWE-862"
+  owasp_top10:
+    version: "2025"
+    category: "A01:2025-Broken Access Control"
+    name: "Broken Access Control"
+  legacy_owasp_mappings:
+    - version: "2021"
+      category: "A01:2021-Broken Access Control"
+      name: "Broken Access Control"
+  owasp_asvs: "V4.1.3"
+  owasp_wstg:
+    - "WSTG-ATHZ-02"
+    - "WSTG-ATHZ-04"
+  owasp_api_security: "API1:2023-BOLA"
+  nist_ssdf: "PW.1.1"
+
+provenance:
+  source_tier: "Tier 1 - Primary Authoritative"
+  source_reference: "OWASP ASVS 5.0 Chapter 4 / OWASP API Security 2023"
+  rule_owner: "Security Architecture Team"
+  created_date: "2026-09-25"
+  last_reviewed_date: "2026-09-25"
+  reviewer: "Principal Security Architect"
+
+applicability:
+  languages:
+    - "javascript"
+    - "typescript"
+  frameworks:
+    - "nextjs"
+    - "express"
+  environments:
+    - "production"
+    - "staging"
+  asset_types:
+    - "api"
+    - "web_application"
+
+detection:
+  pattern: "export async function $ACTION(...) { ... }"
+  pattern_not:
+    - "await auth()"
+    - "await getSession()"
+    - "verifySession()"
+  formula: "SERVER_ACTION_WITHOUT_AUTH_GUARD"
+
+severity: "HIGH"
+gate_impact: "BLOCKING"
+confidence_basis: "STATIC_DEFINED"
+supported_finding_states:
+  - "CONFIRMED"
+  - "LIKELY"
+evidence_required:
+  - "source_location"
+  - "ast_signature"
+
+validation:
+  positive_fixture_required: true
+  negative_fixture_required: true
+  fixtures_directory: "fixtures/rules/APP-AUTHZ-001"
+
+remediation:
+  guidance: "Server Actions are publicly accessible HTTP RPC endpoints. Always verify authentication and user permission inside the Server Action before executing business logic."
+  vulnerable_example: |
+    // Vulnerable: Public Server Action mutating data without session verification
+    'use server';
+    export async function deleteUser(userId: string) {
+      await db.user.delete({ where: { id: userId } });
+    }
+  safe_example: |
+    // Safe: Session authentication and role check enforced
+    'use server';
+    import { auth } from '@/lib/auth';
+    export async function deleteUser(userId: string) {
+      const session = await auth();
+      if (!session || session.user.role !== 'ADMIN') throw new Error('Unauthorized');
+      await db.user.delete({ where: { id: userId } });
+    }
+  automated_fix_supported: false

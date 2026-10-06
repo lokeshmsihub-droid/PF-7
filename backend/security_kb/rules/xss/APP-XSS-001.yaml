@@ -1,0 +1,84 @@
+id: "APP-XSS-001"
+name: "Untrusted Input Rendered in dangerouslySetInnerHTML or Raw HTML"
+version: "1.0.0"
+status: "RELEASED"
+weakness_ref: "CWE-79"
+
+standards:
+  cwe: "CWE-79"
+  owasp_top10:
+    version: "2025"
+    category: "A05:2025-Injection"
+    name: "Injection"
+  legacy_owasp_mappings:
+    - version: "2021"
+      category: "A03:2021-Injection"
+      name: "Injection"
+  owasp_asvs: "V5.3.3"
+  owasp_wstg:
+    - "WSTG-INPV-01"
+  nist_ssdf: "PW.5.1"
+
+provenance:
+  source_tier: "Tier 1 - Primary Authoritative"
+  source_reference: "OWASP ASVS 5.0 Chapter 5 / React Security Documentation"
+  rule_owner: "Security Architecture Team"
+  created_date: "2026-09-25"
+  last_reviewed_date: "2026-09-25"
+  reviewer: "Principal Security Architect"
+
+applicability:
+  languages:
+    - "javascript"
+    - "typescript"
+  frameworks:
+    - "react"
+    - "nextjs"
+  environments:
+    - "production"
+    - "staging"
+  asset_types:
+    - "web_application"
+
+semantics:
+  source_types:
+    - "SRC-HTTP-JS"
+  sink_types:
+    - "SNK-XSS-DOM"
+  sanitizer_types:
+    - "SAN-XSS-HTML"
+
+detection:
+  taint_mode: true
+  pattern: "dangerouslySetInnerHTML={{ __html: $VAL }}"
+  formula: "TAINT_FLOW(from=SRC-HTTP-JS, to=SNK-XSS-DOM, without=SAN-XSS-HTML)"
+
+severity: "HIGH"
+gate_impact: "BLOCKING"
+confidence_basis: "EVIDENCE_DERIVED"
+supported_finding_states:
+  - "CONFIRMED"
+  - "POTENTIAL"
+  - "UNKNOWN"
+evidence_required:
+  - "source_location"
+  - "sink_location"
+  - "dataflow_path"
+  - "sanitizer_absence"
+
+validation:
+  positive_fixture_required: true
+  negative_fixture_required: true
+  sanitizer_fixture_required: true
+  fixtures_directory: "fixtures/rules/APP-XSS-001"
+
+remediation:
+  guidance: "Use standard React JSX text bindings which encode HTML entities automatically. If rich HTML rendering is required, sanitize using DOMPurify."
+  vulnerable_example: |
+    // Vulnerable: Direct unsanitized HTML insertion
+    <div dangerouslySetInnerHTML={{ __html: userBio }} />
+  safe_example: |
+    // Safe: Sanitized via DOMPurify before insertion
+    import DOMPurify from 'dompurify';
+    <div dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(userBio) }} />
+  automated_fix_supported: false

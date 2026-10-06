@@ -1,0 +1,27 @@
+id: "PROP-OBJPROP"
+name: "Object Property Access & Assignment Propagator"
+category: "OBJECT_PROPERTY"
+description: "Propagates taint through object fields, spread operators, and property access (req.body.user.id -> payload.userId)"
+model_version: "1.0.0"
+status: "APPROVED"
+last_reviewed: "2026-09-25"
+languages:
+  - "javascript"
+  - "typescript"
+  - "python"
+propagation_rules:
+  - mechanism: "PropertyAssignment"
+    from_target: "value"
+    to_target: "object.property"
+    ast_node_types: ["Property", "MemberExpression"]
+    preserves_taint: true
+  - mechanism: "ObjectSpreadOperator"
+    from_target: "argument"
+    to_target: "ObjectExpression"
+    ast_node_types: ["SpreadElement", "Dict"]
+    preserves_taint: true
+  - mechanism: "ObjectMemberAccess"
+    from_target: "object"
+    to_target: "property"
+    ast_node_types: ["MemberExpression", "Attribute"]
+    preserves_taint: true

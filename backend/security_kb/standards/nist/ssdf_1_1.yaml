@@ -1,0 +1,36 @@
+# Authoritative NIST Secure Software Development Framework (SSDF)
+# Source: NIST Special Publication 800-218 (Version 1.1)
+# Tier 1 - Primary Authoritative Standard
+
+standard: "NIST SSDF"
+version: "1.1"
+publication: "NIST SP 800-218"
+status: "CURRENT_PUBLISHED_BASELINE"
+reference: "https://csrc.nist.gov/pubs/sp/800/218/final"
+
+practices:
+  PO:
+    name: "Prepare the Organization"
+    tasks:
+      PO.1: "Define security requirements for software development."
+      PO.3: "Follow secure coding practices and internal AppSec standards."
+  PS:
+    name: "Protect the Software"
+    tasks:
+      PS.1: "Protect all forms of code from unauthorized access and tampering."
+      PS.2: "Verify software release integrity using cryptographic hashes and attestation."
+      PS.3: "Archive and protect software release artifacts and SBOMs."
+  PW:
+    name: "Produce Well-Secured Software"
+    tasks:
+      PW.1: "Design software to meet security requirements and mitigate risk (Threat Modeling)."
+      PW.4: "Reuse existing, well-secured software (libraries, packages) rather than writing custom duplicates."
+      PW.5: "Create source code adhering to secure coding standards (SAST automation)."
+      PW.7: "Configure compilation and build processes to enforce secure defaults (IaC automation)."
+      PW.8: "Review and analyze human-readable code to find vulnerabilities (automated code audits)."
+  RV:
+    name: "Respond to Vulnerabilities"
+    tasks:
+      RV.1: "Identify and confirm vulnerabilities on an ongoing continuous basis."
+      RV.2: "Assess, prioritize, and remediate vulnerabilities within SLA windows."
+      RV.3: "Analyze vulnerabilities to identify root causes and update automated rule coverage."

@@ -1,0 +1,34 @@
+# Universal Weakness Definition: Path Traversal
+# Language-agnostic security vulnerability concept
+
+weakness_id: "CWE-22"
+name: "Improper Limitation of a Pathname to a Restricted Directory ('Path Traversal')"
+category: "FILE_HANDLING"
+abstraction: "Base"
+
+executive_summary: |
+  Path traversal occurs when an application accepts user input representing file paths and uses it in
+  filesystem operations without adequate validation or canonicalization. Attackers leverage dot-dot-slash
+  ('../') sequences to escape the intended directory tree, enabling unauthorized disclosure of system files
+  (e.g., /etc/passwd, .env, application source code) or arbitrary file overwrite.
+
+standards_mapping:
+  cwe: "CWE-22"
+  owasp_top10_2025: "A01:2025-Broken Access Control"
+  owasp_top10_2021: "A01:2021-Broken Access Control"
+  owasp_asvs_5: "V12.3.1"
+  owasp_wstg_4: "WSTG-ATHZ-01"
+  nist_ssdf_1_1: "PW.5.1"
+
+theoretical_attack_vectors:
+  - "Directory Traversal: GET /download?file=../../../../etc/passwd"
+  - "URL-encoded sequence bypass: %2e%2e%2f or double-encoded %252e%252e%252f"
+  - "Null-byte injection (%00) in legacy runtimes to truncate file extensions"
+  - "Absolute path injection: /download?file=/var/log/auth.log"
+  - "ZIP Slip: Archive extraction containing relative paths escaping target extract folder"
+
+neutralizing_principles:
+  primary: "Canonicalization (path.resolve / realpath) followed by strict boundary verification (path.startsWith(allowedBase))"
+  secondary: "Indirect file referencing: map user IDs or alphanumeric tokens to internal static filepaths"
+  tertiary: "Strict basename extraction (path.basename) forbidding directory separators"
+  prohibited: "Simple string stripping of '../' which can be bypassed via nested sequences ('....//')"

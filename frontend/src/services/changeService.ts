@@ -41,10 +41,8 @@ export const changeService = {
           prNumber: (c.change_id || '').split('-').pop() || '0',
           title: c.title || 'Untitled Change',
           author: c.requester_id || 'Unknown',
-          reviewers: c.owner_id ? [
-            { name: c.owner_id, approved: c.status === 'APPROVED' || c.status === 'CLOSED' }
-          ] : [],
-          approvalStatus: c.status === 'APPROVED' || c.status === 'CLOSED' ? 'Approved' : 'Pending Review',
+          reviewers: c.reviewers || [],
+          approvalStatus: c.status === 'APPROVED' ? 'Approved' : ((c.status === 'CLOSED' || c.status === 'MERGED') ? 'Direct Merge (No Review)' : 'Pending Review'),
           ciStatus: c.compliance_status === 'COMPLIANT' ? 'PASS' : (c.compliance_status === 'NON_COMPLIANT' ? 'FAIL' : 'PENDING'),
           branch: c.source_branch || 'main',
           targetBranch: c.target_branch || 'main',

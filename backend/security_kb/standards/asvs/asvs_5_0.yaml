@@ -1,0 +1,54 @@
+# Authoritative OWASP ASVS Standard Matrix
+# Source: OWASP Application Security Verification Standard v5.0.0 (Stable Reference)
+# Tier 1 - Primary Authoritative Standard
+
+standard: "OWASP ASVS"
+version: "5.0.0"
+status: "STABLE_REFERENCE"
+reference: "https://owasp.org/projects/asvs"
+
+verification_levels:
+  L1:
+    name: "Level 1: Opportunistic"
+    description: "Automated and basic manual testing suitable for all applications"
+  L2:
+    name: "Level 2: Standard"
+    description: "Defends against most software risks for business-critical applications processing sensitive data"
+  L3:
+    name: "Level 3: Advanced"
+    description: "High-assurance defense-in-depth for critical infrastructure and financial systems"
+
+chapters:
+  V1:
+    title: "Architecture, Design and Threat Modeling Requirements"
+    clauses:
+      V1.1.1: "Verify the secure development lifecycle is documented and enforced (NIST SSDF aligned)."
+  V2:
+    title: "Authentication Verification Requirements"
+    clauses:
+      V2.1.1: "Verify user passwords are not sent over unencrypted channels or stored in plaintext."
+      V2.10.1: "Verify hard-coded credentials, API keys, and certificates do not exist in source code."
+  V3:
+    title: "Session Management Verification Requirements"
+    clauses:
+      V3.4.1: "Verify cookie-based session tokens have the 'Secure' and 'HttpOnly' flags set."
+      V3.4.2: "Verify cookie-based session tokens utilize 'SameSite=Lax' or 'SameSite=Strict'."
+  V4:
+    title: "Access Control Verification Requirements"
+    clauses:
+      V4.1.1: "Verify the principle of least privilege exists - users only have access to authorized resources."
+      V4.1.2: "Verify access controls are enforced on a trusted server-side authority (e.g. Next.js Server Actions)."
+      V4.1.3: "Verify that users can only access their own data records (prevention of BOLA/IDOR)."
+  V5:
+    title: "Validation, Sanitization and Encoding Requirements"
+    clauses:
+      V5.1.1: "Verify input validation is enforced on a trusted service layer before processing."
+      V5.3.1: "Verify parameterized queries, ORM abstractions, or stored procedures prevent SQL injection."
+      V5.3.3: "Verify user data is not dynamically passed to OS shell execution APIs (prevention of Command Injection)."
+      V5.3.5: "Verify context-aware output encoding prevents Cross-Site Scripting (XSS)."
+      V5.3.8: "Verify arbitrary user input cannot control outbound HTTP requests (prevention of SSRF)."
+  V14:
+    title: "Configuration and Build Verification Requirements"
+    clauses:
+      V14.1.1: "Verify build pipelines catalog third-party components using an automated SBOM."
+      V14.2.1: "Verify containers do not execute processes as the root user (UID 0)."

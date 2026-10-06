@@ -1,0 +1,21 @@
+id: "SRC-ASYNC-MSG"
+name: "Webhook Payloads & Message Queue Ingestion"
+category: "WEBHOOK"
+description: "Untrusted input ingested asynchronously from third-party webhook callbacks or message brokers (SQS, RabbitMQ, Kafka)"
+model_version: "1.0.0"
+status: "APPROVED"
+last_reviewed: "2026-09-25"
+languages:
+  - "javascript"
+  - "typescript"
+  - "python"
+signatures:
+  - pattern: "webhookPayload"
+    taint_label: "TAINT_WEBHOOK_PAYLOAD"
+    exact_node_types: ["Identifier"]
+  - pattern: "message.Body"
+    taint_label: "TAINT_QUEUE_MESSAGE"
+    exact_node_types: ["MemberExpression", "Attribute"]
+  - pattern: "event.Records[i].body"
+    taint_label: "TAINT_QUEUE_MESSAGE"
+    exact_node_types: ["MemberExpression"]

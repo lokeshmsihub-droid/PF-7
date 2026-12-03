@@ -14,11 +14,12 @@ LANGUAGE_EXTENSIONS: Dict[str, Set[str]] = {
     "java": {".java"},
     "go": {".go"},
     "ruby": {".rb"},
-    "php": {".php", ".phtml"},
+    "php": {".php", ".phtml", ".php3", ".php4", ".php5", ".php7", ".php8", ".inc", ".ini", ".conf"},
     "c": {".c", ".h"},
     "cpp": {".cpp", ".cc", ".cxx", ".hpp"},
     "csharp": {".cs"},
     "rust": {".rs"},
+    "html": {".html", ".htm"},
 }
 
 SHEBANG_PATTERNS: List[tuple[re.Pattern, str]] = [
@@ -65,4 +66,4 @@ class LanguageDetector:
     @classmethod
     def is_supported(cls, language: str) -> bool:
         """Returns True if the language is currently supported by the native SAST parser."""
-        return language.lower() in {"python", "javascript", "typescript"}
+        return language.lower() in {"python", "javascript", "typescript", "php"}

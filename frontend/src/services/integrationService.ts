@@ -68,6 +68,8 @@ export const integrationService = {
         const changeRequestsCount = isTicketing ? (summary.changes || 12) : undefined;
         const approvalsCount = isTicketing ? 12 : undefined;
 
+        const repoList = integration.config?.repositories || [];
+        const configuredRepoCount = repoList.length;
         return {
           id: integration.account_id,
           name: integration.name || (isTicketing ? 'Jira - Engineering Change Management' : (providerName === 'github' ? 'GitHub' : 'Jira')),
@@ -79,8 +81,8 @@ export const integrationService = {
           projectsCount,
           changeRequestsCount,
           approvalsCount,
-          repoCount: isTicketing ? (projectsCount || 2) : (integration.config?.repositories ? integration.config.repositories.length : (summary.repos !== '--' ? (summary.repos || 5) : 5)),
-          pullRequestCount: isTicketing ? (changeRequestsCount || 12) : (summary.prs || 1619),
+          repoCount: isTicketing ? (projectsCount || 2) : configuredRepoCount,
+          pullRequestCount: isTicketing ? (changeRequestsCount || 12) : (integration.config?.pullRequestsCount ?? 0),
           pendingTaskCount: summary.pending_tasks || (isTicketing ? 3 : 3),
           failingTaskCount: 0,
           criticalTaskCount: 0,
@@ -236,7 +238,7 @@ export const integrationService = {
       category: payload.provider === 'jira' ? 'ticketing' : 'repo',
       owner: payload.owner,
       orgOrWorkspace: payload.orgOrWorkspace,
-      repoCount: 0,
+      repoCount: allRepos.length,
       pullRequestCount: 0,
       pendingTaskCount: 0,
       failingTaskCount: 0,
@@ -253,7 +255,7 @@ export const integrationService = {
       monitorCICD: payload.monitorCICD,
       monitorDeployments: payload.monitorDeployments,
       repoScope: payload.repoScope,
-      selectedReposList: payload.selectedRepos,
+      selectedReposList: allRepos,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };

@@ -2,7 +2,7 @@ from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from app.api.routes import health, webhooks, compliance, auth_jira, jira_compliance, vulnerability, exposure
+from app.api.routes import health, webhooks, compliance, auth_jira, jira_compliance, vulnerability, exposure, search
 from app.core.config import settings
 
 app = FastAPI(
@@ -46,4 +46,5 @@ app.include_router(auth_jira.router, prefix="/api", tags=["Jira OAuth & Configur
 app.include_router(vulnerability.router, prefix="/api/vulnerability", tags=["Vulnerability Management"])
 app.include_router(vulnerability.router, prefix="/api/compliance/vulnerability", tags=["Vulnerability Management (Compliance)"])
 app.include_router(exposure.router, tags=["Enterprise Exposure Management"])
+app.include_router(search.router, tags=["Fleet Security Search & Threat Hunter"])
 

@@ -16,4 +16,4 @@ def test_readiness_check_success():
     data = response.json()
     assert data["status"] == "ready"
     assert data["dependencies"]["postgresql"] == "UP"
-    assert data["dependencies"]["mongodb"] == "UP"
+    assert "mongodb" not in data["dependencies"]

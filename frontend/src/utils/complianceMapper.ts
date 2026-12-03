@@ -31,13 +31,14 @@ export interface VulnerabilityClassification {
   isAuth: boolean;
   isSSRF: boolean;
   isCrypto: boolean;
+  isIaC: boolean;
 }
 
 /**
  * Classifies a vulnerability finding into precise security taxonomy
  */
 export function classifyVulnerability(finding: VulnerabilityFinding): VulnerabilityClassification {
-  const text = `${finding.title || ''} ${finding.description || ''} ${finding.rule_id || ''} ${finding.message || ''} ${finding.package_name || ''}`.toLowerCase();
+  const text = `${finding.title || ''} ${finding.description || ''} ${finding.rule_id || ''} ${(finding as any).message || ''} ${finding.package_name || ''}`.toLowerCase();
   const cweList = (finding.cwe || []).map((c) => c.toUpperCase());
   const type = (finding.finding_type || '').toUpperCase();
 
@@ -168,6 +169,7 @@ export function classifyVulnerability(finding: VulnerabilityFinding): Vulnerabil
     isAuth,
     isSSRF,
     isCrypto,
+    isIaC,
   };
 }
 

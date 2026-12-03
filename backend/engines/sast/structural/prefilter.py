@@ -1,18 +1,24 @@
 """
-Lexical Prefilter for SAST Rules.
-Native implementation of Analyze_pattern.ml and Regexp_prefilter.ml.
-Extracts mandatory fixed identifiers to eliminate non-matching files before AST parsing.
+Lexical & Trigram Prefilter for SAST Rules.
+Native implementation of Analyze_pattern.ml, Regexp_prefilter.ml, and Trigram indexing.
+Extracts mandatory fixed identifiers and 3-character n-grams to eliminate non-matching files
+before invoking expensive AST parsers or taint analysis engines.
 """
 import re
-from typing import List, Optional, Set
+from typing import List, Optional, Set, Dict, Any
 from ..rules.schema import FormulaCondition, SASTRule
+from engines.common.trigram import (
+    extract_trigrams,
+    extract_mandatory_regex_trigrams,
+    TrigramInvertedIndex
+)
 
 IDENT_REGEX = re.compile(r"\b[a-zA-Z_][a-zA-Z0-9_]{2,}\b")
 KEYWORDS_TO_IGNORE = {"true", "false", "none", "null", "undefined", "return", "import", "from", "def"}
 
 
 class LexicalPrefilter:
-    """Extracts required lexical tokens from rules and performs cheap string filtering."""
+    """Extracts required lexical tokens and trigrams from rules for high-speed file filtering."""
 
     @classmethod
     def extract_required_tokens(cls, condition: Optional[FormulaCondition]) -> Set[str]:
@@ -25,8 +31,13 @@ class LexicalPrefilter:
             cleaned = re.sub(r"\$[\.a-zA-Z0-9_]+|\.\.\.", "", condition.pattern_str)
             matches = IDENT_REGEX.findall(cleaned)
             for m in matches:
-                if m.lower() not in KEYWORDS_TO_IGNORE:
+                if m.lower() not in KEYWORDS_TO_IGNORE and not m.startswith("$"):
                     tokens.add(m)
+
+        regex_val = getattr(condition, "regex", None) or getattr(condition, "regex_str", None)
+        if regex_val:
+            regex_tokens = [tok for tok in re.split(r"[^a-zA-Z0-9_]+", regex_val) if len(tok) >= 3]
+            tokens.update(regex_tokens)
 
         for sub in condition.sub_conditions:
             sub_tokens = cls.extract_required_tokens(sub)
@@ -34,31 +45,66 @@ class LexicalPrefilter:
                 # For AND: union all tokens (any missing means no match)
                 tokens.update(sub_tokens)
             elif condition.type == "pattern-either":
-                # For OR: tokens must be present in either branch, not all
+                # For OR: we cannot guarantee any single branch's token is in the file unless all branches share it
                 pass
 
         return tokens
 
     @classmethod
-    def can_rule_match_file(cls, rule: SASTRule, file_content: str) -> bool:
+    def extract_rule_trigrams(cls, rule: SASTRule) -> Set[str]:
         """
-        Quick check if the file content could possibly match the rule.
-        Returns False if a mandatory token is definitely missing from file_content.
+        Extracts all mandatory trigrams required for a rule to match.
+        If a file does not contain these trigrams, it is guaranteed to be a non-match.
         """
-        # 1. Search mode formula
-        if rule.formula:
-            required = cls.extract_required_tokens(rule.formula)
-            for tok in required:
-                # If a mandatory identifier is completely absent from the file, it cannot match
-                if tok not in file_content:
-                    return False
+        trigrams: Set[str] = set()
 
-        # 2. Taint mode sinks
+        if rule.formula:
+            tokens = cls.extract_required_tokens(rule.formula)
+            for tok in tokens:
+                trigrams.update(extract_trigrams(tok))
+
+            regex_val = getattr(rule.formula, "regex", None) or getattr(rule.formula, "regex_str", None)
+            if regex_val:
+                trigrams.update(extract_mandatory_regex_trigrams(regex_val))
+
         if rule.sinks:
             sink_tokens: Set[str] = set()
             for sink in rule.sinks:
                 sink_tokens.update(cls.extract_required_tokens(sink))
-            # At least one sink token must be in the file
+            for tok in sink_tokens:
+                trigrams.update(extract_trigrams(tok))
+
+        return trigrams
+
+    @classmethod
+    def can_rule_match_file(
+        cls,
+        rule: SASTRule,
+        file_content: str,
+        file_trigrams: Optional[Set[str]] = None
+    ) -> bool:
+        """
+        High-performance check: returns False if mandatory tokens or trigrams are absent from file.
+        Uses cached file_trigrams set if available for O(1) set operations.
+        """
+        rule_trigrams = cls.extract_rule_trigrams(rule)
+
+        # 1. Trigram Pre-filter check (fastest set subset test)
+        if file_trigrams is not None and rule_trigrams:
+            if not rule_trigrams.issubset(file_trigrams):
+                return False
+
+        # 2. String-level fallback check
+        if rule.formula:
+            required = cls.extract_required_tokens(rule.formula)
+            for tok in required:
+                if tok not in file_content:
+                    return False
+
+        if rule.sinks:
+            sink_tokens: Set[str] = set()
+            for sink in rule.sinks:
+                sink_tokens.update(cls.extract_required_tokens(sink))
             if sink_tokens and not any(tok in file_content for tok in sink_tokens):
                 return False
 

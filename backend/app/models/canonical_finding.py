@@ -87,6 +87,8 @@ class FindingClassification(str, Enum):
     CONFIRMED = "CONFIRMED"
     NEEDS_REVIEW = "NEEDS_REVIEW"
     FALSE_POSITIVE = "FALSE_POSITIVE"
+    NOT_APPLICABLE = "NOT_APPLICABLE"
+    WITHDRAWN = "WITHDRAWN"
     TEST_FIXTURE = "TEST_FIXTURE"
     ACCEPTED_RISK = "ACCEPTED_RISK"
     SUPPRESSED = "SUPPRESSED"
@@ -116,6 +118,7 @@ class CanonicalFinding:
     cwe: List[str] = field(default_factory=list)
     cve: Optional[str] = None
     fingerprint: str = ""
+    fingerprint_version: int = 1
     remediation: str = ""
     category: str = ""
     tags: List[str] = field(default_factory=list)
@@ -174,12 +177,62 @@ class CanonicalFinding:
 
     def compute_fingerprint(self) -> str:
         """
-        Generate a deterministic, semantic fingerprint (SHA-256)
-        based on condition_id, normalized relative file path, and matched code.
+        Generate a deterministic, engine-specific semantic fingerprint (SHA-256).
+        Does not depend on shifting line numbers, tracking the same underlying vulnerability across scans:
+        - SAST: Rule ID + normalized relative file path + normalized AST/code snippet (whitespace-agnostic)
+        - SCA: Advisory ID/CVE + Package Name/PURL + file path (version-independent)
+        - SECRETS: Detection Rule + normalized file path + hashed context digest (never plaintext)
+        - IAC: Rule ID + Resource Address + property
+        - Fallback: Deterministic capability + rule + file path + normalized code
         """
-        match_txt = self.evidence.matched_code or self.evidence.snippet
-        raw = f"{self.condition_id}:{self.location.file_path}:{match_txt}"
+        cap = (self.capability.value if hasattr(self.capability, "value") else str(self.capability)).upper()
+        norm_path = (self.location.file_path or "").replace("\\", "/").strip().lstrip("./")
+
+        if cap == "SCA":
+            pkg = (
+                self.evidence.extra_metadata.get("package")
+                or self.evidence.extra_metadata.get("package_name")
+                or self.evidence.extra_metadata.get("purl")
+                or ""
+            ).lower().strip()
+            advisory = (self.cve or self.condition_id or "").upper().strip()
+            raw = f"v{self.fingerprint_version}:SCA:{norm_path}:{pkg}:{advisory}"
+
+        elif cap == "SECRETS":
+            rule = (self.condition_id or "secret").strip()
+            matched = (self.evidence.matched_code or self.evidence.snippet or "").strip()
+            ctx_hash = hashlib.sha256(matched.encode("utf-8")).hexdigest()[:16]
+            raw = f"v{self.fingerprint_version}:SECRETS:{norm_path}:{rule}:{ctx_hash}"
+
+        elif cap == "IAC":
+            res = (
+                self.evidence.extra_metadata.get("resource")
+                or self.evidence.extra_metadata.get("resource_address")
+                or self.evidence.extra_metadata.get("resource_id")
+                or norm_path
+            ).strip()
+            prop = (self.evidence.extra_metadata.get("property") or "").strip()
+            raw = f"v{self.fingerprint_version}:IAC:{self.condition_id}:{res}:{prop}"
+
+        elif cap == "SAST":
+            match_txt = " ".join((self.evidence.matched_code or self.evidence.snippet or "").split())
+            raw = f"v{self.fingerprint_version}:SAST:{norm_path}:{self.condition_id}:{match_txt}"
+
+        else:
+            match_txt = " ".join((self.evidence.matched_code or self.evidence.snippet or "").split())
+            raw = f"v{self.fingerprint_version}:{cap}:{norm_path}:{self.condition_id}:{match_txt}"
+
         return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+    def compute_trigram_similarity(self, other: "CanonicalFinding") -> float:
+        """
+        Computes Jaccard Trigram Similarity between this finding's code evidence
+        and another finding's code evidence to detect near-duplicate findings or code shifts.
+        """
+        from engines.common.trigram import trigram_jaccard_similarity
+        text_a = self.evidence.matched_code or self.evidence.snippet or ""
+        text_b = other.evidence.matched_code or other.evidence.snippet or ""
+        return trigram_jaccard_similarity(text_a, text_b)
 
     def to_dict(self) -> Dict[str, Any]:
         d = asdict(self)

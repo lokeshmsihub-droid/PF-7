@@ -17,6 +17,9 @@ EXT_TO_LANG = {
     ".rs": "Rust",
     ".tf": "Terraform",
     ".hcl": "Terraform",
+    ".html": "HTML",
+    ".htm": "HTML",
+    ".sh": "Shell",
 }
 
 MANIFEST_FILES = {
@@ -25,6 +28,7 @@ MANIFEST_FILES = {
     "Pipfile.lock": "pipenv",
     "Pipfile": "pipenv",
     "package.json": "npm",
+    "package-lock.json": "npm",
     "yarn.lock": "yarn",
     "pnpm-lock.yaml": "pnpm",
     "go.mod": "go",
@@ -94,6 +98,9 @@ class RepositoryProfiler:
             elif ext in {".yaml", ".yml"} and ("k8s" in file.lower() or "deployment" in file.lower()):
                 iac.add("Kubernetes")
                 iac_paths.add(rel_p)
+            elif file.lower() == "jenkinsfile" or file.lower().startswith("jenkinsfile") or "jenkins" in file.lower():
+                iac.add("Jenkins Pipeline")
+                iac_paths.add(rel_p)
         else:
             for root, dirs, files in os.walk(path):
                 # Skip hidden and cache folders
@@ -129,6 +136,12 @@ class RepositoryProfiler:
                         iac_paths.add(rel_p)
                     elif ext in {".yaml", ".yml"} and ("k8s" in file.lower() or "deployment" in file.lower()):
                         iac.add("Kubernetes")
+                        iac_paths.add(rel_p)
+                    elif file.lower() == "jenkinsfile" or file.lower().startswith("jenkinsfile") or "jenkins" in file.lower():
+                        iac.add("Jenkins Pipeline")
+                        iac_paths.add(rel_p)
+                    elif ".github" in rel_p.lower() and ext in {".yaml", ".yml"}:
+                        iac.add("GitHub Actions")
                         iac_paths.add(rel_p)
 
                     # Framework & Manifest Inspection

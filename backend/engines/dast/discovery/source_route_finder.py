@@ -146,6 +146,20 @@ class SourceRouteFinder:
                     required=True
                 ))
 
+            # Extract query params from func_params
+            for p_chunk in func_params.split(","):
+                p_chunk = p_chunk.strip()
+                if not p_chunk or p_chunk.startswith("*") or p_chunk.startswith("authorization") or "Header(" in p_chunk or "Depends(" in p_chunk:
+                    continue
+                p_name = p_chunk.split(":")[0].split("=")[0].strip()
+                if p_name and not any(p.name == p_name for p in params):
+                    params.append(ApiParameter(
+                        name=p_name,
+                        in_location="query",
+                        param_type="string",
+                        required=False
+                    ))
+
             endpoints.append(ApiEndpoint(
                 path=route_path,
                 method=HttpMethod(method_str),

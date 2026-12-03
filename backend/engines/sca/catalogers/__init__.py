@@ -10,6 +10,7 @@ from .npm import NpmCataloger
 from .python import PythonCataloger
 from .registry import CatalogerRegistry
 from .rpm import RpmCataloger
+from .web import WebCataloger
 
 __all__ = [
     "Cataloger",
@@ -23,4 +24,5 @@ __all__ = [
     "DebianCataloger",
     "AlpineCataloger",
     "RpmCataloger",
+    "WebCataloger",
 ]

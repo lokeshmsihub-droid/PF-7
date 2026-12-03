@@ -34,6 +34,17 @@ def db_session(engine):
     transaction.rollback()
     connection.close()
 
+
+@pytest.fixture(autouse=True)
+def bind_test_session(db_session):
+    """Ensure helpers that open a fallback session share the active transactional test session."""
+    from app.db.postgres import _session_override
+    token = _session_override.set(db_session)
+    try:
+        yield
+    finally:
+        _session_override.reset(token)
+
 @pytest.fixture(autouse=True)
 def override_dependencies(db_session):
     """Override FastAPI's get_db dependency to use the test session."""

@@ -71,13 +71,14 @@ class NativeSCAEngine(NativeSecurityEngine):
         result.extra_metadata["inventory_count"] = len(components)
         result.extra_metadata["relationships_count"] = len(relationships)
 
-        # 2. Correlate components against advisory database (with live OSV preloading)
+        # 2. Correlate components against advisory database (with live OSV preloading & Intelligence DB)
         self.advisory_db.preload_components(components)
         seen_findings = set()
         for comp in components:
+            # Check in-memory advisory database
             advisories = self.advisory_db.lookup(comp.ecosystem, comp.name, comp.version)
             for adv in advisories:
-                if VersionComparator.is_vulnerable(comp.version, adv.vulnerable_versions, adv.patched_versions):
+                if VersionComparator.is_vulnerable(comp.version, adv.vulnerable_versions, adv.patched_versions, ecosystem=comp.ecosystem):
                     loc = comp.locations[0] if comp.locations else None
                     file_path = loc.file_path if loc else "manifest"
                     line_no = loc.line_number if loc else 1

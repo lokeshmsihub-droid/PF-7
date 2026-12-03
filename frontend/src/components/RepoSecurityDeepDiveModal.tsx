@@ -21,7 +21,9 @@ import {
   Filter,
   Layers,
   Box,
-  FileCode2
+  FileCode2,
+  Globe,
+  Sparkles
 } from 'lucide-react';
 import { Repository } from '../types';
 import { CanonicalFindingItem } from '../services/vulnerabilityService';
@@ -51,12 +53,14 @@ export const RepoSecurityDeepDiveModal: React.FC<RepoSecurityDeepDiveModalProps>
 
   if (!isOpen || !repo) return null;
 
-  // Filter findings relevant to this repo or showcase repo-scoped findings
+  // Filter findings relevant strictly to this repo
   const repoNameLower = repo.name.toLowerCase();
   const repoFindings = findings.filter((f) => {
+    if (f.repository && f.repository.toLowerCase() === repoNameLower) {
+      return true;
+    }
     const locPath = (f.location?.file_path || '').toLowerCase();
-    const repoMatch = locPath.includes(repoNameLower) || locPath.includes(repo.name.split('/').pop()?.toLowerCase() || '');
-    return repoMatch || true;
+    return locPath.includes(repoNameLower);
   });
 
   const filteredFindings = repoFindings.filter((f) => {
@@ -128,11 +132,11 @@ export const RepoSecurityDeepDiveModal: React.FC<RepoSecurityDeepDiveModalProps>
                 </span>
               </div>
               <p className="text-[12px] text-[#666A73] mt-0.5 flex items-center gap-3">
-                <span>{repo.changesCount ?? 2054} commits & changes</span>
+                <span>{(repo.changesCount ?? 0).toLocaleString()} commits & changes</span>
                 <span>•</span>
                 <span className="flex items-center gap-1">
                   <GitPullRequest className="w-3 h-3 text-[#8B8F98]" />
-                  {repo.pullRequestsCount ?? 794} pull requests
+                  {(repo.pullRequestsCount ?? 0).toLocaleString()} pull requests
                 </span>
                 {repo.lastActivity && (
                   <>
@@ -328,7 +332,7 @@ export const RepoSecurityDeepDiveModal: React.FC<RepoSecurityDeepDiveModalProps>
                 100% Zero-External Engine Coverage
               </span>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-6 gap-2.5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-9 gap-2">
               {[
                 { name: 'SAST Code Analysis', cap: 'SAST', icon: Code2, count: repoFindings.filter((f) => f.capability.toUpperCase() === 'SAST').length },
                 { name: 'SCA Dependencies', cap: 'SCA', icon: Box, count: repoFindings.filter((f) => f.capability.toUpperCase() === 'SCA').length },
@@ -336,6 +340,9 @@ export const RepoSecurityDeepDiveModal: React.FC<RepoSecurityDeepDiveModalProps>
                 { name: 'IaC Security', cap: 'IAC', icon: FileCode2, count: repoFindings.filter((f) => f.capability.toUpperCase() === 'IAC').length },
                 { name: 'Container Scan', cap: 'CONTAINER', icon: Layers, count: repoFindings.filter((f) => f.capability.toUpperCase() === 'CONTAINER').length },
                 { name: 'SBOM Inventory', cap: 'SBOM', icon: CheckCircle2, count: 0 },
+                { name: 'API & Runtime (DAST)', cap: 'DAST', icon: Globe, count: repoFindings.filter((f) => f.capability.toUpperCase() === 'DAST').length },
+                { name: 'Penetration Testing', cap: 'PENTEST', icon: ShieldAlert, count: repoFindings.filter((f) => f.capability.toUpperCase() === 'PENTEST').length },
+                { name: 'AI, LLM & Agent', cap: 'AI_SECURITY', icon: Sparkles, count: repoFindings.filter((f) => f.capability.toUpperCase() === 'AI_SECURITY' || f.capability.toUpperCase().includes('AI')).length },
               ].map((c) => (
                 <div
                   key={c.cap}

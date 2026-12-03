@@ -45,6 +45,7 @@ class GitService:
         target_dir: str,
         branch: Optional[str] = None,
         depth: Optional[int] = None,
+        github_token: Optional[str] = None,
     ) -> GitRepoMetadata:
         """
         Clone a git repository into target_dir and resolve commit metadata.
@@ -61,17 +62,42 @@ class GitService:
 
         auth_url = clean_url
         if "github.com" in clean_url and "@" not in clean_url:
-            try:
-                from app.db.postgres import SessionLocal
-                from app.models.orm import ConnectorAccountORM
-                _db = SessionLocal()
-                _conn = _db.query(ConnectorAccountORM).filter(ConnectorAccountORM.connector_id == "github").first()
-                if _conn and _conn.config and _conn.config.get("token"):
-                    tok = _conn.config["token"]
-                    auth_url = clean_url.replace("https://github.com/", f"https://x-access-token:{tok}@github.com/")
-                _db.close()
-            except Exception:
-                pass
+            tok = github_token
+            if not tok:
+                try:
+                    from app.db.postgres import SessionLocal
+                    from app.models.orm import ConnectorAccountORM
+                    _db = SessionLocal()
+                    _conns = _db.query(ConnectorAccountORM).filter(ConnectorAccountORM.connector_id == "github").all()
+                    
+                    # Match connector account that explicitly manages this repo
+                    repo_shorthand = clean_url.replace("https://github.com/", "").removesuffix(".git").strip("/")
+                    for _conn in _conns:
+                        _cfg = _conn.config or {}
+                        _repos = _cfg.get("repositories", [])
+                        if any(
+                            r == repo_shorthand or
+                            r in clean_url or
+                            clean_url.endswith(f"/{r}") or
+                            clean_url.endswith(f"/{r}.git")
+                            for r in _repos
+                        ):
+                            tok = _cfg.get("token")
+                            if tok:
+                                break
+                    
+                    # Fallback to any account with a valid token
+                    if not tok:
+                        for _conn in _conns:
+                            if _conn.config and _conn.config.get("token"):
+                                tok = _conn.config["token"]
+                                break
+                    _db.close()
+                except Exception:
+                    pass
+
+            if tok:
+                auth_url = clean_url.replace("https://github.com/", f"https://x-access-token:{tok}@github.com/")
 
         cmd = ["git", "clone"]
         if branch:
@@ -99,7 +125,27 @@ class GitService:
                 env=git_env,
             )
         except Exception as e:
-            clone_error = e
+            # If cloning with explicit branch failed, retry with default branch
+            if branch:
+                try:
+                    fallback_cmd = ["git", "clone"]
+                    if depth:
+                        fallback_cmd.extend(["--depth", str(depth)])
+                    fallback_cmd.extend([auth_url, target_dir])
+                    res = subprocess.run(
+                        fallback_cmd,
+                        check=True,
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.PIPE,
+                        text=True,
+                        errors="ignore",
+                        timeout=45,
+                        env=git_env,
+                    )
+                except Exception as fb_err:
+                    clone_error = fb_err
+            else:
+                clone_error = e
 
         if clone_error is not None:
             # Check if this repository is already cloned locally on the developer machine
@@ -109,6 +155,8 @@ class GitService:
                 Path(f"/Users/lokesh/Documents/{repo_name}"),
                 Path.home() / "Documents" / "semgrep" / repo_name,
                 Path.home() / "Documents" / repo_name,
+                Path.home() / repo_name,
+                Path(f"/Users/lokesh/{repo_name}"),
             ]
             local_found = None
             for cand in candidate_locations:

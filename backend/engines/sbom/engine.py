@@ -60,11 +60,16 @@ class NativeSBOMEngine(NativeSecurityEngine):
         raw_components = [c.to_dict() for c in components]
 
         # Run static package usage & reachability analysis
-        enriched_components, package_metrics = PackageUsageAnalyzer.analyze_workspace(
-            workspace_path=str(base_path),
-            components=raw_components,
-        )
-        result.raw_findings = enriched_components
+        if scan_plan and scan_plan.get("skip_usage_analysis"):
+            result.raw_findings = raw_components
+            package_metrics = {}
+        else:
+            enriched_components, package_metrics = PackageUsageAnalyzer.analyze_workspace(
+                workspace_path=str(base_path),
+                components=raw_components,
+                relationships=relationships,
+            )
+            result.raw_findings = enriched_components
 
         # Generate CycloneDX and SPDX SBOM models
         cdx_doc = SBOMBuilder.build_cyclonedx(components, relationships, target_name=base_path.name)

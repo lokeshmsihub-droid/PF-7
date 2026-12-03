@@ -936,14 +936,26 @@ export const SystemDetailsPage: React.FC<SystemDetailsPageProps> = ({
                   <tr 
                     key={repo.id} 
                     onClick={() => {
-                      setSelectedBranchRepo(repo);
-                      setIsBranchModalOpen(true);
+                      setSelectedDetailRepo(repo);
+                      setIsRepoModalOpen(true);
                     }}
-                    className="h-[56px] hover:bg-[#FAFAFB] cursor-pointer transition-colors"
+                    className="h-[56px] hover:bg-[#FAFAFB] cursor-pointer transition-colors group"
                   >
-                    <td className="py-3 px-5 font-semibold text-[#24262B] flex items-center gap-2">
-                      <GitBranch className="w-3.5 h-3.5 text-[#5876D8]" />
-                      <span>{repo.name}</span>
+                    <td className="py-3 px-5 font-semibold text-[#24262B]">
+                      <div className="flex items-center gap-2">
+                        <GitBranch className="w-3.5 h-3.5 text-[#5876D8] shrink-0" />
+                        <span className="group-hover:text-[#5876D8] transition-colors">{repo.name}</span>
+                        <a
+                          href={`https://github.com/${repo.name}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          title={`Open ${repo.name} on GitHub (requires browser sign-in as ${repo.name.split('/')[0]} if private)`}
+                          className="p-1 rounded hover:bg-[#EEF2FF] text-[#8B8F98] hover:text-[#5876D8] transition-colors"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      </div>
                     </td>
                     <td className="py-3 px-4 font-mono text-[12px] text-[#666A73]">{repo.defaultBranch}</td>
                     <td className="py-3 px-4">
@@ -972,22 +984,40 @@ export const SystemDetailsPage: React.FC<SystemDetailsPageProps> = ({
                       )}
                     </td>
                     <td className="py-3 px-5 text-right">
-                      {repo.branchProtectionEnforced && !repo.allowAdminBypass && repo.requireStatusChecks ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-[#EAF7EF] text-[#3FA76C]">
-                          <CheckCircle2 className="w-3 h-3" /> PASS
-                        </span>
-                      ) : (
+                      <div className="flex items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
                         <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setSelectedBranchRepo(repo);
-                            setIsBranchModalOpen(true);
+                          onClick={() => {
+                            setSelectedDetailRepo(repo);
+                            setIsRepoModalOpen(true);
                           }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-semibold bg-[#FDEEEE] text-[#D96B6B] hover:bg-[#FACDCD] border border-[#FACDCD] transition-colors"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-medium bg-[#EEF2FF] text-[#5876D8] hover:bg-[#E0E7FF] border border-[#C9D5FA] transition-colors cursor-pointer"
+                          title="View repository commits, branches, and details in-app"
                         >
-                          <AlertTriangle className="w-3 h-3" /> REVIEW & FIX
+                          Details
                         </button>
-                      )}
+                        {repo.branchProtectionEnforced && !repo.allowAdminBypass && repo.requireStatusChecks ? (
+                          <button
+                            onClick={() => {
+                              setSelectedBranchRepo(repo);
+                              setIsBranchModalOpen(true);
+                            }}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-[#EAF7EF] text-[#3FA76C] hover:bg-[#D4F4DF] border border-[#BDE8CD] transition-colors"
+                            title="Branch protection checks passed"
+                          >
+                            <CheckCircle2 className="w-3 h-3" /> PASS
+                          </button>
+                        ) : (
+                          <button
+                            onClick={() => {
+                              setSelectedBranchRepo(repo);
+                              setIsBranchModalOpen(true);
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-semibold bg-[#FDEEEE] text-[#D96B6B] hover:bg-[#FACDCD] border border-[#FACDCD] transition-colors"
+                          >
+                            <AlertTriangle className="w-3 h-3" /> REVIEW & FIX
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}

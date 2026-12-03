@@ -47,6 +47,7 @@ backend/sql_app.db*
 # Scans, cached repositories & runtime data
 backend/data/
 migration/
+cvelistV5-main/
 
 # Environment variables & secrets
 .env

@@ -76,6 +76,17 @@ export const BranchProtectionModal: React.FC<BranchProtectionModalProps> = ({
               </div>
             </div>
 
+            {/* Private Repository Notice */}
+            <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] flex items-start gap-2.5 text-[12px] text-[#475569]">
+              <Lock className="w-4 h-4 text-[#64748B] shrink-0 mt-0.5" />
+              <div>
+                <span className="font-semibold text-[#1E293B] block">Private GitHub Repository</span>
+                <span>
+                  This repository is private. If clicking external GitHub links displays a <b>404 Not Found</b>, make sure your browser is signed into GitHub with an account that has access to <b>{repo.name}</b> (such as <b>{repo.name.split('/')[0]}</b>).
+                </span>
+              </div>
+            </div>
+
             {/* Checklist of Gates */}
             <div className="space-y-2.5">
               <h4 className="text-[11px] font-bold text-[#666A73] uppercase tracking-wider">

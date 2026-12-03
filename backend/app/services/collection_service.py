@@ -4,17 +4,16 @@ import json
 from datetime import datetime, UTC
 from typing import Dict, Any, List
 from sqlalchemy.orm import Session
-from app.db.mongodb import MongoDBClient
-from app.models.orm import SyncRunORM, ConnectorAccountORM, ConnectorORM
+from app.db.raw_events import build_raw_event_orm
+from app.models.orm import SyncRunORM, ConnectorAccountORM, ConnectorORM, RawEventORM
 from app.connectors.github.connector import GitHubConnector
 from app.connectors.contract import ConnectionConfig, SyncRequest, SyncType, ConnectorType, AuthType
 
 class CollectionService:
-    """Orchestrates data extraction from connectors and loads raw events into MongoDB."""
+    """Orchestrates data extraction from connectors and loads raw events into SQL."""
 
     def __init__(self, db: Session):
         self.db = db
-        self.mongo = MongoDBClient()
 
     def run_sync(self, tenant_id: str, account_id: str, repo_name: str, sync_type: SyncType = SyncType.INITIAL) -> Dict[str, Any]:
         # 1. Fetch connector account from Postgres
@@ -82,42 +81,37 @@ class CollectionService:
             # Retrieve payloads
             records = connector.collect(sync_req)
 
-            # Store in MongoDB
-            self.mongo.connect()
-            col = self.mongo.raw_events_collection
-
+            # Store in unified raw_events table
             for rec in records:
-                # Compute SHA-256 hash of unmodified payload
                 payload_str = json.dumps(rec.payload, sort_keys=True, default=str)
                 payload_hash = hashlib.sha256(payload_str.encode("utf-8")).hexdigest()
 
-                # Deduplicate check: look up in MongoDB
-                existing = col.find_one({
-                    "tenant_id": tenant_id,
-                    "connector_account_id": account_id,
-                    "external_id": rec.record_id,
-                    "entity_type": rec.entity_type,
-                    "payload_hash": payload_hash
-                })
+                existing = self.db.query(RawEventORM).filter_by(
+                    tenant_id=tenant_id,
+                    connector_account_id=account_id,
+                    external_id=rec.record_id,
+                    entity_type=rec.entity_type,
+                    payload_hash=payload_hash
+                ).first()
 
                 if not existing:
                     event_id = str(uuid.uuid4())
-                    col.insert_one({
+                    self.db.add(build_raw_event_orm({
                         "event_id": event_id,
                         "tenant_id": tenant_id,
                         "connector_account_id": account_id,
                         "source": "github",
                         "provider": "github",
                         "event_type": rec.entity_type,
+                        "entity_type": rec.entity_type,
                         "external_id": rec.record_id,
                         "received_at": datetime.now(UTC),
                         "sync_run_id": sync_run_id,
                         "payload": rec.payload,
                         "payload_hash": payload_hash
-                    })
+                    }))
                     records_collected += 1
                 else:
-                    # Deduplicated, skip insertion but count as parsed
                     records_collected += 1
 
             # Update PostgreSQL sync run status to COMPLETED
@@ -134,8 +128,6 @@ class CollectionService:
             sync_run.error_message = error_summary
             sync_run.completed_at = datetime.now(UTC)
             self.db.commit()
-        finally:
-            self.mongo.disconnect()
 
         return {
             "sync_run_id": sync_run_id,

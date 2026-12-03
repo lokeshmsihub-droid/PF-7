@@ -5,6 +5,7 @@ Validates object-level access controls across identities and tenants:
 - User A requests User B's resource (Expected 403 Forbidden or 404 Not Found)
 - Detects BOLA / IDOR if User A successfully retrieves User B's object.
 """
+import re
 import httpx
 from typing import Any, Dict, List, Optional
 from engines.dast.models import (
@@ -40,7 +41,8 @@ class BolaTester:
         # -------------------------------------------------------------
         # Step 1: Baseline Check — User A requests own resource
         # -------------------------------------------------------------
-        own_url = f"{self.base_url}{endpoint_template.replace(':id', user_a_resource_id).replace('{id}', user_a_resource_id)}"
+        own_path = re.sub(r'\{[a-zA-Z0-9_]+\}|:[a-zA-Z0-9_]+', user_a_resource_id, endpoint_template)
+        own_url = f"{self.base_url}{own_path}"
         headers_a = {"Authorization": f"Bearer {user_a_token}"}
 
         self.safety_guard.authorize_request("GET", own_url)
@@ -75,7 +77,8 @@ class BolaTester:
         # -------------------------------------------------------------
         # Step 2: Cross-User Resource Access Probe — User A requests User B's resource
         # -------------------------------------------------------------
-        cross_url = f"{self.base_url}{endpoint_template.replace(':id', user_b_resource_id).replace('{id}', user_b_resource_id)}"
+        cross_path = re.sub(r'\{[a-zA-Z0-9_]+\}|:[a-zA-Z0-9_]+', user_b_resource_id, endpoint_template)
+        cross_url = f"{self.base_url}{cross_path}"
 
         self.safety_guard.authorize_request("GET", cross_url)
         try:

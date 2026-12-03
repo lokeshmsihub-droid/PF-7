@@ -132,7 +132,9 @@ class NativeSecretEngine(NativeSecurityEngine):
 
         # 3. Stream In-Memory Archives if requested
         if self.scan_archives and base_path.is_dir():
-            for root, _, files in os.walk(base_path):
+            from engines.secrets.sources.file_source import IGNORED_DIRS
+            for root, dirs, files in os.walk(base_path):
+                dirs[:] = [d for d in dirs if d not in IGNORED_DIRS and not d.startswith(".git")]
                 for f in files:
                     fp = os.path.join(root, f)
                     if ArchiveSource.is_archive(fp):
@@ -154,9 +156,20 @@ class NativeSecretEngine(NativeSecurityEngine):
                 if "BEGIN " not in line and "PRIVATE KEY" not in line:
                     continue
 
+            # Zoekt-style high-speed line pre-filter: skip lines without credential indicators
+            line_l = line.lower()
+            if not any(k in line_l for k in (
+                "key", "token", "secret", "pass", "pwd", "auth", "bearer",
+                "private", "cert", "cred", "api", "webhook", "ghp_", "akia",
+                "sk_live", "glpat", "xoxb", "xoxp", "ssh-", "begin ", "rsa",
+                "connection", "access", "client", "jwt", "slack", "stripe", "aws",
+                "database", "db_", "dsn", "s3", "ftp", "smtp", "sig", "hash"
+            )):
+                continue
+
             # Candidate texts to evaluate: raw line, plus decoded variants with coordinates
             candidates = [(line, "raw", 1, 1)]
-            if self.decode_codecs:
+            if self.decode_codecs and any(c in line for c in ("=", ":", " ", "%", "/", "+")):
                 decoded_segments = SecretDecoder.decode_text(line)
                 for seg in decoded_segments:
                     candidates.append((seg.decoded_text, seg.encoding_type, seg.original_start_col, seg.depth))

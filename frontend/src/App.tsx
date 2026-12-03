@@ -70,12 +70,7 @@ export default function App() {
 
   const handleSelectNav = (nav: NavItem) => {
     setActiveNav(nav);
-    if (nav === 'vulnerabilities') {
-      setSelectedSystemId(null);
-      updateUrlAndState(nav, 'systems', null);
-    } else {
-      updateUrlAndState(nav, activeTopTab, selectedSystemId);
-    }
+    updateUrlAndState(nav, activeTopTab, selectedSystemId);
   };
 
   const handleSelectTopTab = (tab: MainTopTab) => {
@@ -263,6 +258,8 @@ export default function App() {
             {activeNav === 'vulnerabilities' ? (
               <VulnerabilityPage
                 systems={systems}
+                selectedSystemId={selectedSystemId}
+                onSelectSystemId={setSelectedSystemId}
                 onShowToast={addToast}
                 onOpenAddSystem={() => setIsAddDrawerOpen(true)}
                 onOpenManage={(sys) => setManageSystem(sys)}
@@ -362,11 +359,14 @@ export default function App() {
       <AddSystemDrawer
         isOpen={isAddDrawerOpen}
         onClose={() => setIsAddDrawerOpen(false)}
-        onSystemCreated={async (newSysId, name) => {
+        onSystemCreated={async (newSysId, name, newSys) => {
           addToast('success', `Connected and enabled continuous monitoring for ${name}.`, 'System Connected');
-          if (activeNav === 'change-management') {
-            setSelectedSystemId(newSysId);
+          if (newSys) {
+            setSystems((prev) => [...prev.filter((s) => s.id !== newSys.id), newSys]);
           }
+          setSelectedSystemId(newSysId);
+          setActiveNav('vulnerabilities');
+          updateUrlAndState('vulnerabilities', 'systems', newSysId);
           await loadInitialData();
         }}
       />

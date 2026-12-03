@@ -90,6 +90,34 @@ class DockerfileParser:
         unpinned = [b for b in base_images if b.get("tag") == "latest" and not b.get("digest")]
         primary_img = unpinned[0] if unpinned else (base_images[-1] if base_images else {})
 
+        def _is_vulnerable_php(img: Dict[str, Any]) -> bool:
+            img_name = str(img.get("image", "")).lower().split("/")[-1]
+            tag = str(img.get("tag", "")).lower() if img.get("tag") else ""
+            if img_name != "php" and not img_name.startswith("php-"):
+                return False
+            if not tag or tag in {"latest", "cli", "fpm", "apache", "alpine"}:
+                return True
+            v_match = re.search(r"^(\d+)\.(\d+)(?:\.(\d+))?", tag)
+            if not v_match:
+                return True
+            major = int(v_match.group(1))
+            minor = int(v_match.group(2))
+            patch = int(v_match.group(3)) if v_match.group(3) else 0
+            if major < 8:
+                return True
+            if major == 8:
+                if minor < 2:
+                    return True
+                if minor == 2 and patch < 35:
+                    return True
+                if minor == 3 and patch < 36:
+                    return True
+                if minor == 4 and patch < 27:
+                    return True
+                if minor == 5 and patch < 12:
+                    return True
+            return False
+
         attrs = {
             "instructions": instructions,
             "base_images": base_images,
@@ -100,6 +128,7 @@ class DockerfileParser:
             "has_healthcheck": has_healthcheck,
             "exposed_ports": exposed_ports,
             "exposes_port_22": any(p == "22" or p.startswith("22/") for p in exposed_ports),
+            "has_vulnerable_php_base": any(_is_vulnerable_php(b) for b in base_images),
         }
 
         path_name = Path(file_path).name if file_path else "Dockerfile"

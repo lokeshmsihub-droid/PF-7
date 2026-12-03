@@ -57,6 +57,7 @@ export interface Repository {
   pullRequestsCount: number;
   lastActivity: string;
   status: 'active' | 'warning' | 'error';
+  securityGate?: string;
   branchProtectionEnforced: boolean;
   requireReviewersCount: number;
   requireStatusChecks: boolean;

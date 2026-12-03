@@ -78,9 +78,9 @@ layer analysis, OS package scanning, vulnerability matching, and image config au
             candidates = [base_path]
         else:
             candidates = []
-            for root, _, files in os.walk(base_path):
-                if any(p in root for p in [".git", "node_modules", "venv", ".terraform"]):
-                    continue
+            EXCLUDE_DIR_NAMES = {".git", "node_modules", "venv", ".venv", "__pycache__", ".terraform", ".pytest_cache", "build", "dist"}
+            for root, dirs, files in os.walk(base_path):
+                dirs[:] = [d for d in dirs if d not in EXCLUDE_DIR_NAMES and not d.startswith(".git")]
                 for f in files:
                     candidates.append(Path(root) / f)
 

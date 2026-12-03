@@ -4,6 +4,7 @@ Unified architecture combining multi-format IaC parsing, normalized resource mod
 Supports Terraform, Kubernetes, CloudFormation, and Dockerfile formats.
 """
 import os
+import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -54,14 +55,17 @@ class NativeIaCEngine(NativeSecurityEngine):
         return Capability.IAC.value
 
     def detect_applicability(self, repository_profile: Dict[str, Any]) -> bool:
-        """Applicable if repository contains Terraform, Kubernetes, Dockerfile, or CloudFormation."""
+        """Applicable if repository contains Terraform, Kubernetes, Dockerfile, CloudFormation, or CI/CD pipelines."""
         iac = repository_profile.get("iac", [])
         containers = repository_profile.get("containers", [])
         iac_set = {str(item).lower() for item in iac}
         container_set = {str(item).lower() for item in containers}
         if any("dockerfile" in c for c in container_set):
             return True
-        return bool(iac_set.intersection({"terraform", "kubernetes", "cloudformation", "dockerfile"}))
+        return bool(iac_set.intersection({
+            "terraform", "kubernetes", "cloudformation", "dockerfile",
+            "jenkins", "jenkins pipeline", "github actions", "ci/cd"
+        }))
 
     def analyze(self, workspace_path: str, scan_plan: Optional[Dict[str, Any]] = None) -> RawEngineResult:
         """Scan workspace across all detected IaC formats and evaluate declarative policies."""
@@ -104,7 +108,12 @@ class NativeIaCEngine(NativeSecurityEngine):
                         or p.suffix.lower() == ".dockerfile"
                         or (p.name.lower().startswith("dockerfile.") and p.suffix.lower() not in {".py", ".pyc", ".js", ".ts", ".json", ".yaml", ".yml", ".md", ".txt", ".html", ".sh"})
                     )
-                    if p.suffix.lower() in {".tf", ".tfvars", ".json", ".yaml", ".yml", ".dockerfile"} or is_dockerfile:
+                    is_jenkinsfile = (
+                        p.name.lower() == "jenkinsfile"
+                        or p.name.lower().startswith("jenkinsfile.")
+                        or (p.suffix.lower() == "" and "jenkins" in p.name.lower())
+                    )
+                    if p.suffix.lower() in {".tf", ".tfvars", ".json", ".yaml", ".yml", ".dockerfile"} or is_dockerfile or is_jenkinsfile:
                         candidate_files.append(p)
 
         # 2. Parse resources by detected format
@@ -135,6 +144,91 @@ class NativeIaCEngine(NativeSecurityEngine):
             # Classify format
             file_type = IaCDetector.detect_file(str(file_path), content)
 
+            # Evaluate CI/CD Pipeline Policies (Jenkinsfile)
+            if file_type == IaCFileType.JENKINS or file_path.name.lower() == "jenkinsfile":
+                for line_idx, line in enumerate(flines, start=1):
+                    # Check 1: Root / Unconfined Agent
+                    if "agent any" in line:
+                        result.raw_findings.append({
+                            "check_id": "CKV_JENKINS_1",
+                            "rule_id": "IAC-JENKINS-ROOT-AGENT",
+                            "resource_id": f"{rel_path}:pipeline",
+                            "resource_type": "pipeline",
+                            "file_path": rel_path,
+                            "start_line": line_idx,
+                            "end_line": line_idx,
+                            "start_column": line.find("agent") + 1,
+                            "end_column": len(line),
+                            "title": "Jenkinsfile Pipeline Configured with Unconfined Root Agent ('agent any')",
+                            "description": "Pipeline execution configured with 'agent any', running with unrestricted privileges without container isolation.",
+                            "severity": "MEDIUM",
+                            "snippet": line.strip(),
+                            "source_snippet": line.strip(),
+                            "remediation": "Restrict agent execution to isolated containerized agents (e.g. agent { docker { image '...' } }).",
+                            "frameworks": {"CIS": ["Jenkins-1.1"], "SOC2": ["CC6.6"]},
+                            "references": ["https://www.jenkins.io/doc/book/pipeline/syntax/#agent"],
+                            "fingerprint": f"{rel_path}:{line_idx}:agent_any",
+                            "provider": "jenkins",
+                            "rule_type": "attribute",
+                        })
+
+                    # Check 2: Hardcoded Cloud Resource Identifier
+                    if re.search(r"(cloudfront_distribution_id|distribution_id)\s*[:=]\s*['\"][A-Z0-9]+['\"]", line, re.I):
+                        result.raw_findings.append({
+                            "check_id": "CKV_JENKINS_2",
+                            "rule_id": "IAC-JENKINS-CLEARTEXT-ENV",
+                            "resource_id": f"{rel_path}:environment",
+                            "resource_type": "environment",
+                            "file_path": rel_path,
+                            "start_line": line_idx,
+                            "end_line": line_idx,
+                            "start_column": 1,
+                            "end_column": len(line),
+                            "title": "Hardcoded Cloud Resource Identifier in CI/CD Pipeline Environment",
+                            "description": "Cloud resource identifier (CloudFront Distribution ID) is hardcoded in plaintext in the repository pipeline script.",
+                            "severity": "HIGH",
+                            "snippet": line.strip(),
+                            "source_snippet": line.strip(),
+                            "remediation": "Inject cloud identifiers via Jenkins Credentials Store (credentials('...')) or AWS Parameter Store.",
+                            "frameworks": {"CIS": ["AWS-1.14"], "SOC2": ["CC6.1"]},
+                            "references": ["https://docs.aws.amazon.com/general/latest/gr/aws-access-keys-best-practices.html"],
+                            "fingerprint": f"{rel_path}:{line_idx}:cloudfront_id",
+                            "provider": "jenkins",
+                            "rule_type": "attribute",
+                        })
+
+                    # Check 3: S3 Sync without Server-Side Encryption
+                    if "aws s3 sync" in line or "aws s3 cp" in line:
+                        # Check surrounding block for --sse
+                        has_sse = False
+                        for check_idx in range(max(0, line_idx - 1), min(len(flines), line_idx + 4)):
+                            if "--sse" in flines[check_idx]:
+                                has_sse = True
+                                break
+                        if not has_sse:
+                            result.raw_findings.append({
+                                "check_id": "CKV_AWS_19",
+                                "rule_id": "IAC-AWS-S3-ENCRYPTION",
+                                "resource_id": f"{rel_path}:s3_deployment",
+                                "resource_type": "s3_deployment",
+                                "file_path": rel_path,
+                                "start_line": line_idx,
+                                "end_line": min(len(flines), line_idx + 3),
+                                "start_column": 1,
+                                "end_column": len(line),
+                                "title": "Amazon S3 Deployment Sync Missing Server-Side Encryption ('--sse')",
+                                "description": "Deployment script synchronizes static assets to S3 bucket without enforcing Server-Side Encryption (SSE-S3 or SSE-KMS).",
+                                "severity": "MEDIUM",
+                                "snippet": line.strip(),
+                                "source_snippet": line.strip(),
+                                "remediation": "Append '--sse AES256' or '--sse aws:kms' to the 'aws s3 sync' command to enforce encryption at rest.",
+                                "frameworks": {"CIS": ["AWS-2.1.1"], "SOC2": ["CC6.1"], "NIST": ["SC-28"]},
+                                "references": ["https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingServerSideEncryption.html"],
+                                "fingerprint": f"{rel_path}:{line_idx}:s3_sync_no_sse",
+                                "provider": "aws",
+                                "rule_type": "attribute",
+                            })
+
             parsed: List[Resource] = []
             if file_type == IaCFileType.TERRAFORM:
                 parsed = TerraformParser.parse_source(content, rel_path)
@@ -152,7 +246,7 @@ class NativeIaCEngine(NativeSecurityEngine):
                 all_resources.append(res)
                 resource_map[res.id] = res
 
-        result.items_scanned = len(all_resources)
+        result.items_scanned = len(all_resources) + len(candidate_files)
 
         # 3. Construct Resource Graph (Local resource relationship graph model)
         graph = GraphBuilder.build(all_resources)

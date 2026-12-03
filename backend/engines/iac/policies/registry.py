@@ -271,6 +271,29 @@ class IaCPolicyRegistry:
             remediation="Add a USER instruction in the Dockerfile specifying a non-root user.",
             references=["https://docs.docker.com/develop/develop-images/dockerfile_best-practices/#user"],
         ),
+        IaCRule(
+            id="dockerfile-vulnerable-php-php2shell",
+            check_id="CKV_DOCKER_99",
+            avd_id="AVD-DS-0099",
+            title="Ensure PHP base image is patched against PHP2Shell (CVE-2026-109618)",
+            description="Detects Dockerfiles using unpatched PHP base image versions susceptible to PHP2Shell pre-auth RCE.",
+            severity="CRITICAL",
+            provider="docker",
+            service="image",
+            resource_type="dockerfile",
+            applicable_formats=["dockerfile"],
+            rule_type="attribute",
+            condition={
+                "field": "has_vulnerable_php_base",
+                "operator": "equals",
+                "value": False,
+                "fail_if": False,
+            },
+            impact="An unauthenticated remote attacker can trigger use-after-free memory corruption in the PHP runtime to obtain complete remote shell access.",
+            remediation="Pin the base image to a patched release: php:8.2.35+, php:8.3.36+, php:8.4.27+, or php:8.5.12+.",
+            references=["https://php2shell.com", "https://nvd.nist.gov/vuln/detail/CVE-2026-109618"],
+            frameworks={"CIS": ["CIS Docker 4.1"], "OWASP": ["A06:2021-Vulnerable and Outdated Components"]},
+        ),
     ]
 
     @classmethod

@@ -4,6 +4,7 @@ Provides command-line interfaces for running scans, inspecting findings, and exe
 """
 import argparse
 import json
+import os
 import re
 import sys
 import textwrap
@@ -1269,6 +1270,25 @@ def scan_command(args):
     start_scan_t = time.time()
     progress = LiveScanProgress(start_scan_t) if not args.json else None
 
+    token = getattr(args, "token", None) or os.getenv("GITHUB_TOKEN")
+    if not token and GitService.is_git_url(target):
+        try:
+            from app.db.postgres import SessionLocal
+            from app.models.orm import ConnectorAccountORM
+            with SessionLocal() as db:
+                # First check if this specific repo is associated with a connected account
+                for acc in db.query(ConnectorAccountORM).filter_by(connector_id="github").all():
+                    repos = (acc.config or {}).get("repositories", [])
+                    if any(r.lower() in target.lower() for r in repos) and acc.config.get("token"):
+                        token = acc.config.get("token")
+                        break
+                if not token:
+                    first_acc = db.query(ConnectorAccountORM).filter_by(connector_id="github").first()
+                    if first_acc and first_acc.config and first_acc.config.get("token"):
+                        token = first_acc.config.get("token")
+        except Exception:
+            pass
+
     try:
         orchestrator = ScanOrchestrator(tenant_id=args.tenant)
         report = orchestrator.run_scan(
@@ -1277,6 +1297,7 @@ def scan_command(args):
             scan_git_history=args.history,
             selected_engine=args.engine,
             progress_callback=progress.handle_event if progress else None,
+            github_token=token,
         )
     except RuntimeError as e:
         err_msg = str(e)
@@ -1368,14 +1389,14 @@ def scan_command(args):
         # ENGINE SUMMARY
         box_section("ENGINE SUMMARY")
         eng_counts = report.findings_by_engine
-        print(f"  {BOLD}SAST:{RESET}        {eng_counts.get('SAST', 0)}")
-        print(f"  {BOLD}SCA:{RESET}         {eng_counts.get('SCA', 0)}")
-        print(f"  {BOLD}IaC:{RESET}         {eng_counts.get('IAC', 0)}")
-        print(f"  {BOLD}Secrets:{RESET}     {eng_counts.get('SECRETS', 0)}")
-        print(f"  {BOLD}Container:{RESET}   {eng_counts.get('CONTAINER', 0)}")
-        print(f"  {BOLD}DAST:{RESET}        {eng_counts.get('DAST', 0)}")
-        print(f"  {BOLD}Pentest:{RESET}     {eng_counts.get('PENTEST', 0)}")
-        print(f"  {BOLD}AI Security:{RESET} {eng_counts.get('AI_SECURITY', 0)}")
+        print(f"  {BOLD}Application Security (SAST):{RESET}          {eng_counts.get('SAST', 0)}")
+        print(f"  {BOLD}Dependency Security (SCA):{RESET}            {eng_counts.get('SCA', 0)}")
+        print(f"  {BOLD}Secret Detection:{RESET}                     {eng_counts.get('SECRETS', 0)}")
+        print(f"  {BOLD}Infrastructure as Code (IaC):{RESET}         {eng_counts.get('IAC', 0)}")
+        print(f"  {BOLD}Container & Docker Security:{RESET}          {eng_counts.get('CONTAINER', 0)}")
+        print(f"  {BOLD}API & Runtime Security (DAST):{RESET}        {eng_counts.get('DAST', 0)}")
+        print(f"  {BOLD}Authorized Penetration Testing:{RESET}       {eng_counts.get('PENTEST', 0)}")
+        print(f"  {BOLD}AI, LLM & Agent Security:{RESET}             {eng_counts.get('AI_SECURITY', 0)}")
         print()
 
         # RISK
@@ -1496,7 +1517,7 @@ def scan_command(args):
                 "SBOM": "SOFTWARE INVENTORY (SBOM - CycloneDX/SPDX Cataloging)",
                 "DAST": "API & RUNTIME SECURITY (DAST - Native Endpoint & Injection Prober)",
                 "PENTEST": "PENETRATION TESTING (Native Privilege & Flow Simulator)",
-                "AI_SECURITY": "AI & AGENT SECURITY (Native Prompt Injection & Agent Guard)",
+                "AI_SECURITY": "AI, LLM & AGENT SECURITY (Native Prompt Injection & Agent Guard)",
                 "EXPOSURE": "CONTINUOUS EXPOSURE & GRAPH (Native Attack Path Engine)",
             }
 
@@ -1678,9 +1699,10 @@ def main():
     scan_parser.add_argument("path_or_url", help="Local directory path OR remote Git URL (e.g. https://github.com/...)")
     scan_parser.add_argument("--branch", "-b", default=None, help="Git branch to checkout")
     scan_parser.add_argument("--output", "-o", default=None, help="File path to export the complete Markdown audit report (e.g. audit_report.md)")
+    scan_parser.add_argument("--token", "-t", default=None, help="GitHub Personal Access Token for private repositories")
     scan_parser.add_argument("--tenant", default="default-tenant", help="Tenant ID")
     scan_parser.add_argument("--history", action="store_true", help="Scan full Git commit history for leaked secrets")
-    scan_parser.add_argument("--engine", default=None, choices=["secrets", "sast", "sca", "sbom", "iac", "container"], help="Target a specific native engine exclusively (e.g. secrets, sast, sca)")
+    scan_parser.add_argument("--engine", default=None, choices=["secrets", "sast", "sca", "sbom", "iac", "container", "dast", "pentest", "ai", "agent"], help="Target a specific native engine exclusively (e.g. secrets, sast, sca, dast, pentest, ai)")
     scan_parser.add_argument("--rules", default=None, help="Path to custom YAML rule file or directory")
     scan_parser.add_argument("--json", action="store_true", help="Output raw JSON scan report")
     scan_parser.set_defaults(func=scan_command)
@@ -1691,7 +1713,7 @@ def main():
 
     # Self-healing: normalize arguments if a space was accidentally omitted before flags (e.g. deploy--output or url--branch)
     raw_args = sys.argv[1:]
-    known_flags = ["--branch", "--engine", "--rules", "--tenant", "--history", "--json", "--output", "-b", "-e", "-r", "-o"]
+    known_flags = ["--branch", "--token", "--engine", "--rules", "--tenant", "--history", "--json", "--output", "-b", "-t", "-e", "-r", "-o"]
     flag_pattern = r"((?<!\s)(?:" + "|".join(re.escape(f) for f in sorted(known_flags, key=len, reverse=True)) + r"))"
 
     normalized_args = []

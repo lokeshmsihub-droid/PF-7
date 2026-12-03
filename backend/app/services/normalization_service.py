@@ -1,10 +1,9 @@
 from sqlalchemy.orm import Session
-from app.db.mongodb import MongoDBClient
 from app.normalization.github_adapter import GitHubNormalizer
 from app.normalization.jira_adapter import JiraNormalizer
 from app.models.orm import (
     UserORM, EnvironmentORM, ApplicationORM, ChangeORM, ApprovalORM, TestORM,
-    DeploymentORM, ORMEnvType
+    DeploymentORM, ORMEnvType, RawEventORM
 )
 from datetime import datetime, UTC
 
@@ -13,21 +12,15 @@ class NormalizationService:
 
     def __init__(self, db: Session):
         self.db = db
-        self.mongo = MongoDBClient()
 
     def normalize_sync_run_payloads(self, tenant_id: str, sync_run_id: str) -> int:
         """Fetch all raw events for a sync run and normalize them into PostgreSQL."""
-        self.mongo.connect()
-        col = self.mongo.raw_events_collection
-        
-        raw_events = list(col.find({
-            "tenant_id": tenant_id,
-            "sync_run_id": sync_run_id
-        }))
-        
-        self.mongo.disconnect()
+        raw_event_rows = self.db.query(RawEventORM).filter_by(
+            tenant_id=tenant_id,
+            sync_run_id=sync_run_id
+        ).all()
 
-        if not raw_events:
+        if not raw_event_rows:
             return 0
 
         # Ensure base lookups exist to satisfy foreign keys
@@ -35,9 +28,9 @@ class NormalizationService:
 
         normalized_count = 0
 
-        for event in raw_events:
-            ev_type = event.get("event_type")
-            payload = event.get("payload")
+        for event in raw_event_rows:
+            ev_type = event.event_type
+            payload = event.payload
 
             if not payload:
                 continue

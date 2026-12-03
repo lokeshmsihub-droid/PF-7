@@ -1,13 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { X, Eye, EyeOff, Check, AlertCircle, RefreshCw, CheckCircle2, ChevronLeft, ArrowRight, Search, GitBranch } from 'lucide-react';
-import { ProviderType } from '../types';
+import { ProviderType, System } from '../types';
 import { ProviderIcon } from './ProviderIcon';
 import { integrationService } from '../services/integrationService';
 
 interface AddSystemDrawerProps {
   isOpen: boolean;
   onClose: () => void;
-  onSystemCreated: (systemId: string, systemName: string) => void;
+  onSystemCreated: (systemId: string, systemName: string, newSystem?: System | null) => void;
 }
 
 type Step = 'select-provider' | 'configure' | 'testing' | 'test-result' | 'saving-sync' | 'complete';
@@ -23,14 +23,14 @@ export const AddSystemDrawer: React.FC<AddSystemDrawerProps> = ({ isOpen, onClos
   const [token, setToken] = useState('');
   const [directRepoUrl, setDirectRepoUrl] = useState('');
   const [showToken, setShowToken] = useState(false);
-  const [repoScope, setRepoScope] = useState<'all' | 'selected'>('all');
+  const [repoScope, setRepoScope] = useState<'all' | 'selected'>('selected');
   const [isContinuousMonitoring, setIsContinuousMonitoring] = useState(true);
   const [monitorPRs, setMonitorPRs] = useState(true);
   const [monitorReviews, setMonitorReviews] = useState(true);
   const [monitorCICD, setMonitorCICD] = useState(true);
   const [monitorDeployments, setMonitorDeployments] = useState(true);
 
-  // Dynamic Repository Discovery State (Git)
+  // Dynamic Repository Discovery State (Git) - Default to selected repo flow
   const [discoveredRepos, setDiscoveredRepos] = useState<Array<{ id: number | string; name: string; full_name: string; private?: boolean }>>([]);
   const [selectedRepos, setSelectedRepos] = useState<string[]>([]);
   const [isDiscoveringRepos, setIsDiscoveringRepos] = useState(false);
@@ -55,6 +55,7 @@ export const AddSystemDrawer: React.FC<AddSystemDrawerProps> = ({ isOpen, onClos
   // Sync animation step
   const [syncStep, setSyncStep] = useState<number>(0);
   const [createdSystemId, setCreatedSystemId] = useState<string>('');
+  const [createdSystem, setCreatedSystem] = useState<System | null>(null);
 
   if (!isOpen) return null;
 
@@ -95,18 +96,27 @@ export const AddSystemDrawer: React.FC<AddSystemDrawerProps> = ({ isOpen, onClos
     }
   };
 
-  const fetchAccessibleRepos = async (overrideToken?: string) => {
+  const fetchAccessibleRepos = async (overrideToken?: string, overrideOrg?: string) => {
+    const activeToken = overrideToken !== undefined ? overrideToken : token;
+    const activeOrg = overrideOrg !== undefined ? overrideOrg : organization;
+    if (!activeToken.trim()) return;
+
     setIsDiscoveringRepos(true);
     try {
       const repos = await integrationService.discoverRepositories({
         provider: selectedProvider,
-        token: overrideToken !== undefined ? overrideToken : token,
-        organization
+        token: activeToken.trim(),
+        organization: activeOrg.trim()
       });
       setDiscoveredRepos(repos);
       setHasFetchedRepos(true);
-      if (selectedRepos.length === 0 && repos.length > 0) {
-        setSelectedRepos(repos.map(r => r.full_name));
+      if (repos.length > 0) {
+        const validExisting = selectedRepos.filter(s => repos.some(r => r.full_name === s));
+        if (validExisting.length > 0) {
+          setSelectedRepos(validExisting);
+        } else {
+          setSelectedRepos(repos.map(r => r.full_name));
+        }
       }
     } catch (err) {
       console.error('Error fetching accessible repos', err);
@@ -123,7 +133,7 @@ export const AddSystemDrawer: React.FC<AddSystemDrawerProps> = ({ isOpen, onClos
     setTimeout(() => setSyncStep(3), 1100);
     setTimeout(async () => {
       setSyncStep(4);
-      let finalRepos = repoScope === 'selected' ? [...selectedRepos] : [];
+      let finalRepos = repoScope === 'selected' ? [...selectedRepos] : discoveredRepos.map(r => r.full_name);
       if (directRepoUrl.trim()) {
         const cleaned = directRepoUrl.trim().replace(/^https?:\/\/[^\/]+\//, '');
         const targetName = cleaned || directRepoUrl.trim();
@@ -132,22 +142,29 @@ export const AddSystemDrawer: React.FC<AddSystemDrawerProps> = ({ isOpen, onClos
         }
       }
 
+      if (repoScope === 'selected' && finalRepos.length === 0) {
+        setStep('configure');
+        alert('Please select or add at least one repository to connect.');
+        return;
+      }
+
       const newSys = await integrationService.createSystem({
-        name: connectionName,
+        name: connectionName || 'GitHub',
         provider: selectedProvider,
-        orgOrWorkspace: organization,
-        owner,
-        repoScope: finalRepos.length > 0 ? 'selected' : repoScope,
+        orgOrWorkspace: organization.trim() || connectionName || 'GitHub',
+        owner: owner.trim() || organization.trim() || 'Personal',
+        repoScope: repoScope,
         selectedRepos: finalRepos,
         isContinuousMonitoring,
         monitorPRs,
         monitorReviews,
         monitorCICD,
         monitorDeployments,
-        token,
+        token: token.trim(),
         directRepoUrl: directRepoUrl.trim() || undefined,
       });
       setCreatedSystemId(newSys.id);
+      setCreatedSystem(newSys);
       setTimeout(() => {
         setStep('complete');
       }, 500);
@@ -159,6 +176,10 @@ export const AddSystemDrawer: React.FC<AddSystemDrawerProps> = ({ isOpen, onClos
     setSelectedProvider('github');
     setTestResult(null);
     setSyncStep(0);
+    setRepoScope('selected');
+    setSelectedRepos([]);
+    setDiscoveredRepos([]);
+    setHasFetchedRepos(false);
     onClose();
   };
 
@@ -402,14 +423,19 @@ export const AddSystemDrawer: React.FC<AddSystemDrawerProps> = ({ isOpen, onClos
                     {/* Organization / Site */}
                     <div>
                       <label className="block text-[12px] font-semibold text-[#24262B] mb-1">
-                        {selectedProvider.charAt(0).toUpperCase() + selectedProvider.slice(1)} organization
+                        {selectedProvider.charAt(0).toUpperCase() + selectedProvider.slice(1)} organization or username
                       </label>
                       <input
                         type="text"
                         value={organization}
                         onChange={(e) => setOrganization(e.target.value)}
+                        onBlur={() => {
+                          if (token.trim()) {
+                            fetchAccessibleRepos(token.trim(), organization.trim());
+                          }
+                        }}
                         className="w-full text-[13px] text-[#24262B] bg-[#FAFAFB] border border-[#E8E9ED] rounded-md px-3 py-2 focus:outline-none focus:border-[#5876D8]"
-                        placeholder="e.g. ABC Engineering"
+                        placeholder="e.g. your-github-org-or-username"
                       />
                     </div>
 
@@ -423,7 +449,7 @@ export const AddSystemDrawer: React.FC<AddSystemDrawerProps> = ({ isOpen, onClos
                         value={owner}
                         onChange={(e) => setOwner(e.target.value)}
                         className="w-full text-[13px] text-[#24262B] bg-[#FAFAFB] border border-[#E8E9ED] rounded-md px-3 py-2 focus:outline-none focus:border-[#5876D8]"
-                        placeholder="e.g. Engineering"
+                        placeholder="e.g. Personal or Engineering"
                       />
                     </div>
 
@@ -439,17 +465,17 @@ export const AddSystemDrawer: React.FC<AddSystemDrawerProps> = ({ isOpen, onClos
                           onChange={(e) => {
                             const val = e.target.value;
                             setToken(val);
-                            if (val.trim().length > 25 && repoScope === 'selected') {
-                              fetchAccessibleRepos(val.trim());
+                            if (val.trim().length >= 10 && repoScope === 'selected') {
+                              fetchAccessibleRepos(val.trim(), organization.trim());
                             }
                           }}
                           onBlur={() => {
-                            if (token.trim().length > 15) {
-                              fetchAccessibleRepos(token.trim());
+                            if (token.trim()) {
+                              fetchAccessibleRepos(token.trim(), organization.trim());
                             }
                           }}
                           className="w-full text-[13px] text-[#24262B] bg-[#FAFAFB] border border-[#E8E9ED] rounded-md pl-3 pr-10 py-2 focus:outline-none focus:border-[#5876D8] font-mono"
-                          placeholder="••••••••••••••••••••••••••••"
+                          placeholder="github_pat_... or ghp_..."
                         />
                         <button
                           type="button"
@@ -483,10 +509,16 @@ export const AddSystemDrawer: React.FC<AddSystemDrawerProps> = ({ isOpen, onClos
                           onClick={() => {
                             const cleaned = directRepoUrl.trim().replace(/^https?:\/\/[^\/]+\//, '');
                             const name = cleaned || directRepoUrl.trim();
+                            if (!discoveredRepos.some(r => r.full_name === name)) {
+                              setDiscoveredRepos((prev) => [
+                                { id: `custom-${Date.now()}`, name, full_name: name, private: true },
+                                ...prev
+                              ]);
+                            }
                             if (!selectedRepos.includes(name)) {
                               setSelectedRepos((prev) => [...prev, name]);
-                              setRepoScope('selected');
                             }
+                            setRepoScope('selected');
                           }}
                           className="absolute right-1.5 top-1/2 -translate-y-1/2 px-2 py-1 bg-white border border-[#E8E9ED] hover:border-[#5876D8] text-[11px] font-medium text-[#5876D8] rounded shadow-2xs cursor-pointer"
                         >
@@ -499,7 +531,7 @@ export const AddSystemDrawer: React.FC<AddSystemDrawerProps> = ({ isOpen, onClos
                     </p>
                   </div>
 
-                  /* Repository Scope for Git Providers */
+                  {/* Repository Scope for Git Providers */}
                   <div className="pt-2 border-t border-[#F0F1F3] space-y-3">
                     <div>
                       <label className="block text-[12px] font-semibold text-[#24262B] mb-2">
@@ -598,21 +630,38 @@ export const AddSystemDrawer: React.FC<AddSystemDrawerProps> = ({ isOpen, onClos
                             </div>
                           ) : (
                             (() => {
-                              if (!token.trim()) {
+                              if (discoveredRepos.length === 0 && !token.trim()) {
                                 return (
-                                  <div className="py-6 px-4 text-center text-[#8B8F98] text-[12px]">
-                                    Enter your Personal Access Token above to automatically discover and validate your repositories.
+                                  <div className="py-6 px-4 text-center space-y-1">
+                                    <div className="text-[12px] font-medium text-[#24262B]">No repositories connected yet</div>
+                                    <div className="text-[11px] text-[#8B8F98]">
+                                      Enter your Personal Access Token above to discover repositories, or enter a Direct Repository URL.
+                                    </div>
                                   </div>
                                 );
                               }
 
                               if (hasFetchedRepos && discoveredRepos.length === 0) {
                                 return (
-                                  <div className="py-6 px-4 text-center space-y-1">
-                                    <div className="text-[12px] font-medium text-[#24262B]">No authorized repositories found</div>
-                                    <div className="text-[11px] text-[#8B8F98]">
-                                      No repositories matched this token's permission grants. You can also specify a Direct Repository URL below.
+                                  <div className="py-6 px-4 text-center space-y-2">
+                                    <div className="text-[12px] font-medium text-[#24262B]">No repositories found</div>
+                                    <div className="text-[11px] text-[#8B8F98] max-w-sm mx-auto">
+                                      {organization.trim()
+                                        ? `No repositories matched organization/username "${organization.trim()}". Verify permissions or clear the organization filter to view all accessible repositories.`
+                                        : "No repositories matched this token's permission grants. Ensure token has repository read permissions."}
                                     </div>
+                                    {organization.trim() && (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setOrganization('');
+                                          fetchAccessibleRepos(token.trim(), '');
+                                        }}
+                                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#5876D8] hover:underline cursor-pointer"
+                                      >
+                                        <span>Show all accessible repositories for this token</span>
+                                      </button>
+                                    )}
                                   </div>
                                 );
                               }
@@ -990,9 +1039,15 @@ export const AddSystemDrawer: React.FC<AddSystemDrawerProps> = ({ isOpen, onClos
                     <button
                       id="btn-save-start-monitoring"
                       onClick={handleSaveAndStart}
-                      className="px-3.5 py-1.5 text-[13px] font-medium text-white bg-[#5876D8] hover:bg-[#4965C5] rounded-md shadow-xs transition-colors"
+                      disabled={repoScope === 'selected' && selectedRepos.length === 0 && !directRepoUrl.trim()}
+                      className="px-4 py-2 text-[13px] font-semibold text-white bg-[#5876D8] hover:bg-[#4965C5] disabled:opacity-50 disabled:cursor-not-allowed rounded-md shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
                     >
-                      Save & start monitoring
+                      <span>
+                        {selectedRepos.length > 0
+                          ? `Connect Selected Repositories (${selectedRepos.length})`
+                          : 'Connect Repositories'}
+                      </span>
+                      <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                   </>
                 )}
@@ -1012,9 +1067,15 @@ export const AddSystemDrawer: React.FC<AddSystemDrawerProps> = ({ isOpen, onClos
                     <button
                       id="btn-test-continue"
                       onClick={handleSaveAndStart}
-                      className="px-3.5 py-1.5 text-[13px] font-medium text-white bg-[#5876D8] hover:bg-[#4965C5] rounded-md shadow-xs transition-colors"
+                      disabled={repoScope === 'selected' && selectedRepos.length === 0 && !directRepoUrl.trim()}
+                      className="px-4 py-2 text-[13px] font-semibold text-white bg-[#5876D8] hover:bg-[#4965C5] disabled:opacity-50 disabled:cursor-not-allowed rounded-md shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
                     >
-                      Save & start monitoring
+                      <span>
+                        {selectedRepos.length > 0
+                          ? `Connect Selected Repositories (${selectedRepos.length})`
+                          : 'Connect Repositories'}
+                      </span>
+                      <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                   </>
                 ) : (
@@ -1041,12 +1102,12 @@ export const AddSystemDrawer: React.FC<AddSystemDrawerProps> = ({ isOpen, onClos
               <button
                 id="btn-view-system-complete"
                 onClick={() => {
-                  onSystemCreated(createdSystemId, connectionName);
+                  onSystemCreated(createdSystemId, connectionName, createdSystem);
                   handleResetAndClose();
                 }}
-                className="w-full px-4 py-2 text-[13px] font-medium text-white bg-[#5876D8] hover:bg-[#4965C5] rounded-md shadow-xs transition-colors"
+                className="w-full px-4 py-2.5 text-[13px] font-semibold text-white bg-[#5876D8] hover:bg-[#4965C5] rounded-md shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer"
               >
-                View system
+                <span>Go to Summary Page & Scan Platform →</span>
               </button>
             )}
           </div>

@@ -1,4 +1,5 @@
 import os
+import logging
 import httpx
 import hashlib
 from datetime import datetime, UTC, timedelta
@@ -8,13 +9,16 @@ from app.connectors.contract import (
     SyncResult, CollectedRecord, ConnectorType, AuthType, ConnectorError
 )
 
+logger = logging.getLogger(__name__)
+
 def resolve_github_token(credentials: dict) -> str:
     """Resolve token from credentials payload or secure environment references."""
     # Look for token reference pointer (e.g., env var name)
     token_ref = credentials.get("token_reference")
     if token_ref:
-        return os.environ.get(token_ref, "")
-    return credentials.get("token", "")
+        return os.environ.get(token_ref, "").strip()
+    tok = credentials.get("token", "")
+    return tok.strip() if isinstance(tok, str) else ""
 
 class GitHubConnector(BaseConnector):
     """Connector for collecting compliance evidence data from GitHub."""
@@ -28,6 +32,8 @@ class GitHubConnector(BaseConnector):
             self.config.credentials.get("mock") == True 
             or os.environ.get("GITHUB_MOCK") == "true"
             or not self.token
+            or self.token.startswith("ghp_mock")
+            or "mock" in self.token.lower()
         )
 
     def connect(self) -> bool:
@@ -36,10 +42,11 @@ class GitHubConnector(BaseConnector):
             headers = {
                 "Accept": "application/vnd.github+json",
                 "X-GitHub-Api-Version": "2022-11-28",
+                "User-Agent": "Compliance-App/1.0",
             }
             if self.token:
                 headers["Authorization"] = f"Bearer {self.token}"
-            self._client = httpx.Client(base_url=self.base_url, headers=headers, timeout=10.0)
+            self._client = httpx.Client(base_url=self.base_url, headers=headers, timeout=15.0)
         return True
 
     def disconnect(self) -> bool:
@@ -60,20 +67,38 @@ class GitHubConnector(BaseConnector):
 
         self.connect()
         try:
-            # Ping current user endpoint to verify credentials
-            response = self._client.get("/user")
-            if response.status_code == 200:
+            # 1. Try /user endpoint
+            res = self._client.get("/user")
+            if res.status_code == 200:
                 return ConnectionStatus(
                     status="CONNECTED",
                     checked_at=datetime.now(UTC),
                     error_message=None
                 )
-            else:
+
+            # 2. Try /rate_limit endpoint (works for all valid PATs including fine-grained)
+            res_rl = self._client.get("/rate_limit")
+            if res_rl.status_code == 200:
                 return ConnectionStatus(
-                    status="ERROR",
+                    status="CONNECTED",
                     checked_at=datetime.now(UTC),
-                    error_message=f"GitHub returned HTTP status {response.status_code}: {response.text}"
+                    error_message=None
                 )
+
+            # 3. Try /user/repos endpoint
+            res_repos = self._client.get("/user/repos", params={"per_page": 1})
+            if res_repos.status_code == 200:
+                return ConnectionStatus(
+                    status="CONNECTED",
+                    checked_at=datetime.now(UTC),
+                    error_message=None
+                )
+
+            return ConnectionStatus(
+                status="ERROR",
+                checked_at=datetime.now(UTC),
+                error_message=f"GitHub returned HTTP status {res.status_code}: {res.text}"
+            )
         except Exception as e:
             return ConnectionStatus(
                 status="ERROR",
@@ -84,94 +109,158 @@ class GitHubConnector(BaseConnector):
     def discover(self) -> List[Dict[str, Any]]:
         """Discover accessible repositories for this installation."""
         if self.mock_mode:
-            return [
-                {
-                    "id": 101,
-                    "name": "enterprise-auth-service",
-                    "full_name": "acme/enterprise-auth-service",
-                    "private": True,
-                    "html_url": "https://github.com/acme/enterprise-auth-service"
-                },
-                {
-                    "id": 102,
-                    "name": "platform-dashboard",
-                    "full_name": "acme/platform-dashboard",
-                    "private": True,
-                    "html_url": "https://github.com/acme/platform-dashboard"
-                }
-            ]
+            if self.config.credentials.get("mock") is True:
+                return [
+                    {"id": "repo-1", "name": "enterprise-auth-service", "default_branch": "main"},
+                    {"id": "repo-2", "name": "payment-gateway", "default_branch": "main"}
+                ]
+            return []
 
         self.connect()
         try:
-            # Get user installations or direct repositories lists
-            repos = []
-            page = 1
-            while page <= 3: # fetch up to 300 repos
-                response = self._client.get("/user/repos", params={
-                    "per_page": 100,
-                    "page": page,
-                    "affiliation": "owner,collaborator,organization_member",
-                    "sort": "updated"
-                })
-                if response.status_code != 200:
-                    if page == 1:
-                        raise ConnectorError(f"Error listing repositories: {response.text}", self.config.connector_id)
-                    break
-                data = response.json()
-                if not data or not isinstance(data, list):
-                    break
-                repos.extend(data)
-                if len(data) < 100:
-                    break
-                page += 1
+            repos_by_name: Dict[str, Dict[str, Any]] = {}
+            org_input = (self.config.credentials.get("organization") or "").strip()
 
-            # Concurrently validate access permissions for candidate repos
-            # GitHub's /user/repos returns all public repos and collaborator repos even if
-            # a fine-grained PAT is explicitly restricted to only specific repositories.
-            def check_repo_access(repo: Dict[str, Any]) -> bool:
-                # Private repositories returned by /user/repos are guaranteed authorized
-                if repo.get("private") is True:
-                    return True
-                
-                full_name = repo.get("full_name") or repo.get("name")
+            # 1. Query /user/repos across multiple scopes (universal first for fine-grained PAT compatibility)
+            # Do NOT break early so all accessible repositories are discovered
+            for params in [
+                {"per_page": 100, "sort": "updated"},
+                {"per_page": 100, "affiliation": "owner,collaborator,organization_member", "sort": "updated"},
+                {"per_page": 100, "visibility": "all", "sort": "updated"}
+            ]:
                 try:
-                    # Probe collaborator endpoint - fine-grained PAT returns 403 Forbidden for ungranted repos
-                    res = self._client.get(f"/repos/{full_name}/collaborators", params={"per_page": 1})
-                    if res.status_code == 200:
-                        return True
-                    if res.status_code == 403 and "Resource not accessible by personal access token" in res.text:
-                        return False
-                    
-                    # Secondary probe: actions permissions
-                    res_act = self._client.get(f"/repos/{full_name}/actions/permissions")
-                    if res_act.status_code == 200:
-                        return True
-                    if res_act.status_code == 403 and "Resource not accessible by personal access token" in res_act.text:
-                        return False
+                    page = 1
+                    while page <= 5:
+                        p = dict(params)
+                        p["page"] = page
+                        res = self._client.get("/user/repos", params=p)
+                        if res.status_code == 200:
+                            data = res.json()
+                            if isinstance(data, list):
+                                for r in data:
+                                    if isinstance(r, dict) and "id" in r:
+                                        repos_by_name[r.get("full_name") or r.get("name")] = r
+                                if len(data) < 100:
+                                    break
+                        else:
+                            break
+                        page += 1
+                except Exception as e:
+                    logger.warning(f"Error querying /user/repos with params {params}: {e}")
 
-                    # For classic PATs, verify push or admin permission
-                    perms = repo.get("permissions", {})
-                    if perms.get("push") or perms.get("admin"):
-                        return True
-                    return False
-                except Exception:
-                    return False
+            # 2. Query /user to get the authenticated user's login and fetch their repos
+            try:
+                res_u = self._client.get("/user")
+                if res_u.status_code == 200:
+                    u_data = res_u.json()
+                    u_login = u_data.get("login")
+                    if u_login:
+                        try:
+                            res_u_repos = self._client.get(f"/users/{u_login}/repos", params={"per_page": 100, "sort": "updated"})
+                            if res_u_repos.status_code == 200:
+                                data = res_u_repos.json()
+                                if isinstance(data, list):
+                                    for r in data:
+                                        if isinstance(r, dict) and "id" in r:
+                                            repos_by_name[r.get("full_name") or r.get("name")] = r
+                        except Exception as e:
+                            logger.warning(f"Error querying /users/{u_login}/repos: {e}")
+            except Exception as e:
+                logger.warning(f"Error querying /user: {e}")
 
-            from concurrent.futures import ThreadPoolExecutor
-            with ThreadPoolExecutor(max_workers=8) as executor:
-                valid_flags = list(executor.map(check_repo_access, repos))
+            # 2. Query user's organizations to discover all organization repositories
+            try:
+                res_my_orgs = self._client.get("/user/orgs", params={"per_page": 50})
+                if res_my_orgs.status_code == 200:
+                    my_orgs = res_my_orgs.json()
+                    if isinstance(my_orgs, list):
+                        for org_obj in my_orgs:
+                            o_login = org_obj.get("login")
+                            if o_login:
+                                try:
+                                    res_o_repos = self._client.get(f"/orgs/{o_login}/repos", params={"per_page": 100, "sort": "updated"})
+                                    if res_o_repos.status_code == 200:
+                                        data = res_o_repos.json()
+                                        if isinstance(data, list):
+                                            for r in data:
+                                                if isinstance(r, dict) and "id" in r:
+                                                    repos_by_name[r.get("full_name") or r.get("name")] = r
+                                except Exception:
+                                    pass
+            except Exception as e:
+                logger.warning(f"Error querying /user/orgs: {e}")
 
-            filtered_repos = [repo for repo, is_valid in zip(repos, valid_flags) if is_valid]
+            # 3. Query user installations if fine-grained token has GitHub App/installation grant
+            try:
+                res_inst = self._client.get("/user/installations")
+                if res_inst.status_code == 200:
+                    inst_data = res_inst.json()
+                    installations = inst_data.get("installations", []) if isinstance(inst_data, dict) else (inst_data if isinstance(inst_data, list) else [])
+                    for inst in installations:
+                        inst_id = inst.get("id")
+                        if inst_id:
+                            res_inst_repos = self._client.get(f"/user/installations/{inst_id}/repositories", params={"per_page": 100})
+                            if res_inst_repos.status_code == 200:
+                                i_repos_data = res_inst_repos.json()
+                                i_repos = i_repos_data.get("repositories", []) if isinstance(i_repos_data, dict) else []
+                                for r in i_repos:
+                                    if isinstance(r, dict) and "id" in r:
+                                        repos_by_name[r.get("full_name") or r.get("name")] = r
+            except Exception:
+                pass
 
-            # If user provided organization filter in credentials, filter by it if matches exist
-            org_filter = (self.config.credentials.get("organization") or "").strip().lower()
-            if org_filter:
-                org_matched = [
-                    r for r in filtered_repos
-                    if (r.get("owner", {}).get("login", "")).lower() == org_filter
-                ]
-                if org_matched:
-                    filtered_repos = org_matched
+            # 4. If organization / user account was provided, also query org & user endpoints
+            if org_input:
+                try:
+                    res_org = self._client.get(f"/orgs/{org_input}/repos", params={"per_page": 100, "sort": "updated"})
+                    if res_org.status_code == 200:
+                        data = res_org.json()
+                        if isinstance(data, list):
+                            for r in data:
+                                if isinstance(r, dict) and "id" in r:
+                                    repos_by_name[r.get("full_name") or r.get("name")] = r
+                except Exception as e:
+                    logger.warning(f"Error querying /orgs/{org_input}/repos: {e}")
+
+                try:
+                    res_user = self._client.get(f"/users/{org_input}/repos", params={"per_page": 100, "sort": "updated"})
+                    if res_user.status_code == 200:
+                        data = res_user.json()
+                        if isinstance(data, list):
+                            for r in data:
+                                if isinstance(r, dict) and "id" in r:
+                                    repos_by_name[r.get("full_name") or r.get("name")] = r
+                except Exception as e:
+                    logger.warning(f"Error querying /users/{org_input}/repos: {e}")
+
+            # 5. Direct repo URL if provided
+            direct_url = (self.config.credentials.get("directRepoUrl") or "").strip()
+            if direct_url:
+                cleaned = direct_url.replace("https://github.com/", "").replace("http://github.com/", "").strip("/").replace(".git", "")
+                if "/" in cleaned:
+                    try:
+                        res_dir = self._client.get(f"/repos/{cleaned}")
+                        if res_dir.status_code == 200:
+                            r = res_dir.json()
+                            repos_by_name[r.get("full_name") or r.get("name")] = r
+                    except Exception:
+                        pass
+
+            all_repos = list(repos_by_name.values())
+
+            # Prioritize/sort matching repositories first, but DO NOT drop or hide the other accessible repositories
+            if org_input:
+                org_lower = org_input.lower()
+                all_repos.sort(
+                    key=lambda r: (
+                        0 if (r.get("owner", {}).get("login", "")).lower() == org_lower
+                        or org_lower in (r.get("full_name", "")).lower()
+                        else 1,
+                        r.get("name", "").lower()
+                    )
+                )
+            else:
+                all_repos.sort(key=lambda r: r.get("name", "").lower())
 
             return [
                 {
@@ -181,21 +270,12 @@ class GitHubConnector(BaseConnector):
                     "private": r.get("private", False),
                     "html_url": r.get("html_url", f"https://github.com/{r.get('full_name', r['name'])}")
                 }
-                for r in filtered_repos
+                for r in all_repos
             ]
         except Exception as e:
             if not self.token or "mock" in self.token.lower():
-                return self._generate_mock_repos()
+                return []
             raise ConnectorError(f"Discovery failed: {str(e)}", self.config.connector_id)
-
-    def _generate_mock_repos(self) -> List[Dict[str, Any]]:
-        return [
-            {"id": 101, "name": "symbiote", "full_name": "mastermayhem-OP/symbiote", "private": False, "html_url": "https://github.com/mastermayhem-OP/symbiote"},
-            {"id": 102, "name": "ChatBot", "full_name": "mastermayhem-OP/ChatBot", "private": False, "html_url": "https://github.com/mastermayhem-OP/ChatBot"},
-            {"id": 103, "name": "support-ticket-classifier", "full_name": "Vetri1706/support-ticket-classifier", "private": False, "html_url": "https://github.com/Vetri1706/support-ticket-classifier"},
-            {"id": 104, "name": "AR-Project", "full_name": "ms-lokesh/AR-Project", "private": False, "html_url": "https://github.com/ms-lokesh/AR-Project"},
-            {"id": 105, "name": "Compliance", "full_name": "ms-lokesh/Compliance", "private": False, "html_url": "https://github.com/ms-lokesh/Compliance"}
-        ]
 
     def collect(self, sync_request: SyncRequest) -> List[CollectedRecord]:
         """Collect PRs, reviews, commits, workflow runs, and deployments."""

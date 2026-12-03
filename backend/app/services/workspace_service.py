@@ -57,3 +57,26 @@ class EphemeralWorkspace:
         """Purge the complete ephemeral workspace from disk."""
         if self.workspace_dir.exists():
             shutil.rmtree(self.workspace_dir, ignore_errors=True)
+
+
+def create_workspace(
+    tenant_id: str = "default-tenant",
+    scan_id: Optional[str] = None,
+    use_e2b: Optional[bool] = None,
+):
+    """
+    Factory that provisions an ephemeral workspace.
+    Selects between local POSIX workspace (0700) or Cloud-isolated E2B Firecracker Micro-VM.
+    """
+    should_use_e2b = use_e2b if use_e2b is not None else os.environ.get("USE_E2B_SANDBOX", "false").lower() == "true"
+
+    if should_use_e2b:
+        try:
+            from app.services.e2b_workspace_service import E2BWorkspace
+            return E2BWorkspace(tenant_id=tenant_id, scan_id=scan_id)
+        except Exception:
+            # Fall back to local ephemeral workspace if E2B is unavailable
+            pass
+
+    return EphemeralWorkspace(tenant_id=tenant_id, scan_id=scan_id)
+

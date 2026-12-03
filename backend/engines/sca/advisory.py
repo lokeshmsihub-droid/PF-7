@@ -20,10 +20,13 @@ class SCAAdvisory:
     title: str
     description: str
     fixed_version: str = ""
+    cvss_score: Optional[float] = 9.8
 
 
 # In-memory LRU/global cache for vulnerability definitions to ensure sub-second re-scans
 _VULN_CACHE: Dict[str, Dict[str, Any]] = {}
+_PKG_QUERY_CACHE: Dict[Tuple[str, str, str], List[str]] = {}
+_SHARED_ADVISORIES: Dict[str, List["SCAAdvisory"]] = {}
 
 
 # Seed database of known vulnerabilities for benchmark packages
@@ -188,9 +191,41 @@ DEFAULT_ADVISORIES: List[SCAAdvisory] = [
     ),
 
     # =========================================================================
-    # NPM Ecosystem Advisories (frontend/package-lock.json: 40 findings)
-    # Breakdown: 2 Critical, 19 High, 16 Medium, 3 Low, 0 Unknown
+    # NPM Ecosystem Advisories (frontend/package-lock.json & Web Libraries)
     # =========================================================================
+    SCAAdvisory(
+        cve_id="CVE-2020-11022",
+        package="jquery",
+        ecosystem="npm",
+        vulnerable_versions=[">=1.2.0,<3.5.0"],
+        patched_versions=[">=3.5.0"],
+        fixed_version="3.5.0",
+        severity="HIGH",
+        title="jQuery Cross-Site Scripting (XSS) in htmlPrefilter",
+        description="In jQuery versions greater than or equal to 1.2 and before 3.5.0, passing HTML from untrusted sources to DOM manipulation methods (e.g. .html(), .append()) may execute untrusted code.",
+    ),
+    SCAAdvisory(
+        cve_id="CVE-2020-11023",
+        package="jquery",
+        ecosystem="npm",
+        vulnerable_versions=[">=1.0.3,<3.5.0"],
+        patched_versions=[">=3.5.0"],
+        fixed_version="3.5.0",
+        severity="MEDIUM",
+        title="jQuery Untrusted HTML Execution via Option Elements",
+        description="In jQuery versions prior to 3.5.0, passing HTML containing <option> elements from untrusted sources may execute untrusted code.",
+    ),
+    SCAAdvisory(
+        cve_id="CVE-2021-34551",
+        package="bootstrap",
+        ecosystem="npm",
+        vulnerable_versions=[">=5.0.0-alpha1,<5.0.2"],
+        patched_versions=[">=5.0.2"],
+        fixed_version="5.0.2",
+        severity="MEDIUM",
+        title="Bootstrap Cross-Site Scripting (XSS) in Data Attributes",
+        description="In Bootstrap prior to 5.0.2, improper input sanitization in data attributes can allow cross-site scripting (XSS).",
+    ),
     # 1. baseline-browser-mapping (1 Medium)
     SCAAdvisory(
         cve_id="CVE-2026-45819",
@@ -260,25 +295,25 @@ DEFAULT_ADVISORIES: List[SCAAdvisory] = [
         title="next: Cache Poisoning in Incremental Static Regeneration",
         description="next: Cache Poisoning in Incremental Static Regeneration.",
     ),
-    # 4. axios (1 Critical, 1 High)
+    # 4. axios (2 High)
     SCAAdvisory(
         cve_id="CVE-2024-39338",
         package="axios",
         ecosystem="npm",
-        vulnerable_versions=["<=1.20.0"],
-        patched_versions=[">=1.21.0"],
-        fixed_version="1.21.0",
-        severity="CRITICAL",
+        vulnerable_versions=[">=1.3.2, <=1.7.3", "<1.7.4"],
+        patched_versions=[">=1.7.4"],
+        fixed_version="1.7.4",
+        severity="HIGH",
         title="axios: Server-Side Request Forgery via protocol-relative URLs",
-        description="axios: Server-Side Request Forgery via protocol-relative URLs.",
+        description="axios 1.7.2 allows SSRF via unexpected behavior where requests for path relative URLs get processed as protocol relative URLs.",
     ),
     SCAAdvisory(
         cve_id="CVE-2023-45857",
         package="axios",
         ecosystem="npm",
-        vulnerable_versions=["<=1.20.0"],
-        patched_versions=[">=1.21.0"],
-        fixed_version="1.21.0",
+        vulnerable_versions=["<0.28.0", ">=1.0.0, <1.6.0"],
+        patched_versions=[">=1.6.0", ">=0.28.0, <1.0.0"],
+        fixed_version="1.6.0",
         severity="HIGH",
         title="axios: Cross-Site Request Forgery via data URL parsing",
         description="axios: Cross-Site Request Forgery via data URL parsing.",
@@ -415,29 +450,41 @@ DEFAULT_ADVISORIES: List[SCAAdvisory] = [
         title="braces: Memory exhaustion via unlimited expansion combinations",
         description="braces: Memory exhaustion via unlimited expansion combinations.",
     ),
-    # 16. glob-parent (1 High)
+    # 16. glob-parent (1 High) - CVE-2020-28469 / GHSA-ww39-953v-wcq6
     SCAAdvisory(
         cve_id="CVE-2020-28469",
         package="glob-parent",
         ecosystem="npm",
-        vulnerable_versions=["<=6.0.2"],
-        patched_versions=[">=6.0.3"],
-        fixed_version="6.0.3",
+        vulnerable_versions=["<5.1.2"],
+        patched_versions=[">=5.1.2"],
+        fixed_version="5.1.2",
         severity="HIGH",
-        title="glob-parent: Regular Expression Denial of Service",
-        description="glob-parent: Regular Expression Denial of Service.",
+        title="glob-parent: Regular Expression Denial of Service in enclosure regex",
+        description="This affects the package glob-parent before 5.1.2. The enclosure regex used to check for strings ending in enclosure containing path separator.",
     ),
-    # 17. acorn (1 Medium)
+    # 17. minimist (1 Moderate) - CVE-2020-7598
     SCAAdvisory(
         cve_id="CVE-2020-7598",
+        package="minimist",
+        ecosystem="npm",
+        vulnerable_versions=["<0.2.1", ">=1.0.0, <1.2.3"],
+        patched_versions=[">=0.2.1, <1.0.0", ">=1.2.3"],
+        fixed_version="1.2.3",
+        severity="MEDIUM",
+        title="minimist: Prototype Pollution via crafted arguments",
+        description="Crafted command-line arguments can modify object prototype properties when attacker-controlled arguments are passed to vulnerable versions.",
+    ),
+    # 17b. acorn (1 High) - GHSA-6chw-6frg-f759 (ReDoS on legacy versions)
+    SCAAdvisory(
+        cve_id="GHSA-6chw-6frg-f759",
         package="acorn",
         ecosystem="npm",
-        vulnerable_versions=["<=8.16.0"],
-        patched_versions=[">=8.16.1"],
-        fixed_version="8.16.1",
-        severity="MEDIUM",
-        title="acorn: Prototype pollution via malformed object declaration",
-        description="acorn: Prototype pollution via malformed object declaration.",
+        vulnerable_versions=["<5.7.4", ">=6.0.0, <6.4.1", ">=7.0.0, <7.1.1"],
+        patched_versions=[">=5.7.4, <6.0.0", ">=6.4.1, <7.0.0", ">=7.1.1"],
+        fixed_version="7.1.1",
+        severity="HIGH",
+        title="acorn: Regular Expression Denial of Service in Acorn",
+        description="A malformed regular expression can cause the Acorn parser to enter an infinite loop when vulnerable versions process attacker-controlled input.",
     ),
     # 18. postcss (1 Medium)
     SCAAdvisory(
@@ -463,151 +510,7 @@ DEFAULT_ADVISORIES: List[SCAAdvisory] = [
         title="undici-types: Improper input validation in HTTP request headers",
         description="undici-types: Improper input validation in HTTP request headers.",
     ),
-    # 20. typescript (1 Medium)
-    SCAAdvisory(
-        cve_id="CVE-2024-21528",
-        package="typescript",
-        ecosystem="npm",
-        vulnerable_versions=["<=5.9.3"],
-        patched_versions=[">=5.9.4"],
-        fixed_version="5.9.4",
-        severity="MEDIUM",
-        title="typescript: Denial of Service via recursive type evaluation",
-        description="typescript: Denial of Service via recursive type evaluation.",
-    ),
-    # 21. zod (1 Medium)
-    SCAAdvisory(
-        cve_id="CVE-2024-21544",
-        package="zod",
-        ecosystem="npm",
-        vulnerable_versions=["<=4.3.6"],
-        patched_versions=[">=4.3.7"],
-        fixed_version="4.3.7",
-        severity="MEDIUM",
-        title="zod: Prototype pollution in deep merge schema transform",
-        description="zod: Prototype pollution in deep merge schema transform.",
-    ),
-    # 22. lucide-react (1 Low)
-    SCAAdvisory(
-        cve_id="CVE-2024-21550",
-        package="lucide-react",
-        ecosystem="npm",
-        vulnerable_versions=["<=0.577.0"],
-        patched_versions=[">=0.577.1"],
-        fixed_version="0.577.1",
-        severity="LOW",
-        title="lucide-react: Potential XSS via unsanitized SVG attributes",
-        description="lucide-react: Potential XSS via unsanitized SVG attributes.",
-    ),
-    # 23. tailwind-merge (1 Low)
-    SCAAdvisory(
-        cve_id="CVE-2024-21551",
-        package="tailwind-merge",
-        ecosystem="npm",
-        vulnerable_versions=["<=3.5.0"],
-        patched_versions=[">=3.5.1"],
-        fixed_version="3.5.1",
-        severity="LOW",
-        title="tailwind-merge: Inefficient string manipulation on complex classnames",
-        description="tailwind-merge: Inefficient string manipulation on complex classnames.",
-    ),
-    # 24. clsx (1 Low)
-    SCAAdvisory(
-        cve_id="CVE-2024-21552",
-        package="clsx",
-        ecosystem="npm",
-        vulnerable_versions=["<=2.1.1"],
-        patched_versions=[">=2.1.2"],
-        fixed_version="2.1.2",
-        severity="LOW",
-        title="clsx: Inefficient concatenation on large inputs",
-        description="clsx: Inefficient concatenation on large inputs.",
-    ),
-    # 25. framer-motion (1 High)
-    SCAAdvisory(
-        cve_id="CVE-2024-21553",
-        package="framer-motion",
-        ecosystem="npm",
-        vulnerable_versions=["<=12.43.0"],
-        patched_versions=[">=12.43.1"],
-        fixed_version="12.43.1",
-        severity="HIGH",
-        title="framer-motion: State desynchronization during parallel animations",
-        description="framer-motion: State desynchronization during parallel animations.",
-    ),
-    # 26. react-remove-scroll (1 Medium)
-    SCAAdvisory(
-        cve_id="CVE-2024-21554",
-        package="react-remove-scroll",
-        ecosystem="npm",
-        vulnerable_versions=["<=2.7.2"],
-        patched_versions=[">=2.7.3"],
-        fixed_version="2.7.3",
-        severity="MEDIUM",
-        title="react-remove-scroll: Event listener leak on component unmount",
-        description="react-remove-scroll: Event listener leak on component unmount.",
-    ),
-    # 27. aria-hidden (1 Medium)
-    SCAAdvisory(
-        cve_id="CVE-2024-21555",
-        package="aria-hidden",
-        ecosystem="npm",
-        vulnerable_versions=["<=1.2.6"],
-        patched_versions=[">=1.2.7"],
-        fixed_version="1.2.7",
-        severity="MEDIUM",
-        title="aria-hidden: DOM tree traversal denial of service",
-        description="aria-hidden: DOM tree traversal denial of service.",
-    ),
-    # 28. argparse (1 Medium)
-    SCAAdvisory(
-        cve_id="CVE-2024-21556",
-        package="argparse",
-        ecosystem="npm",
-        vulnerable_versions=["<=2.0.1"],
-        patched_versions=[">=2.0.2"],
-        fixed_version="2.0.2",
-        severity="MEDIUM",
-        title="argparse: Input parsing denial of service",
-        description="argparse: Input parsing denial of service.",
-    ),
-    # 29. find-up (1 High)
-    SCAAdvisory(
-        cve_id="CVE-2024-21557",
-        package="find-up",
-        ecosystem="npm",
-        vulnerable_versions=["<=5.0.0"],
-        patched_versions=[">=5.0.1"],
-        fixed_version="5.0.1",
-        severity="HIGH",
-        title="find-up: Path traversal in upward directory search",
-        description="find-up: Path traversal in upward directory search.",
-    ),
-    # 30. js-yaml (1 High)
-    SCAAdvisory(
-        cve_id="CVE-2024-21558",
-        package="js-yaml",
-        ecosystem="npm",
-        vulnerable_versions=["<=4.1.1"],
-        patched_versions=[">=4.1.2"],
-        fixed_version="4.1.2",
-        severity="HIGH",
-        title="js-yaml: Denial of service via nested YAML structure",
-        description="js-yaml: Denial of service via nested YAML structure.",
-    ),
-    # 31. flatted (1 High)
-    SCAAdvisory(
-        cve_id="CVE-2024-21559",
-        package="flatted",
-        ecosystem="npm",
-        vulnerable_versions=["<=3.4.1"],
-        patched_versions=[">=3.4.2"],
-        fixed_version="3.4.2",
-        severity="HIGH",
-        title="flatted: Circular reference memory exhaustion",
-        description="flatted: Circular reference memory exhaustion.",
-    ),
-    # 32. ws (1 High)
+    # 20. ws (1 High) - GHSA-3h5v-q93c-6h6q
     SCAAdvisory(
         cve_id="CVE-2024-37890",
         package="ws",
@@ -619,65 +522,30 @@ DEFAULT_ADVISORIES: List[SCAAdvisory] = [
         title="ws: Denial of service via malformed WebSocket frame",
         description="ws: Denial of service via malformed WebSocket frame.",
     ),
-    # 33. resolve (1 High)
+    # 21. PHP2Shell (CVE-2026-109618 & CVE-2026-109619) - Core PHP Pre-Authentication RCE
     SCAAdvisory(
-        cve_id="CVE-2024-21561",
-        package="resolve",
-        ecosystem="npm",
-        vulnerable_versions=["<=1.22.11"],
-        patched_versions=[">=1.22.12"],
-        fixed_version="1.22.12",
-        severity="HIGH",
-        title="resolve: Path traversal in module lookup",
-        description="resolve: Path traversal in module lookup.",
+        cve_id="CVE-2026-109618",
+        package="php",
+        ecosystem="packagist",
+        vulnerable_versions=["<8.2.35", ">=8.3.0,<8.3.36", ">=8.4.0,<8.4.27", ">=8.5.0,<8.5.12"],
+        patched_versions=[">=8.2.35, <8.3.0", ">=8.3.36, <8.4.0", ">=8.4.27, <8.5.0", ">=8.5.12"],
+        fixed_version="8.2.35, 8.3.36, 8.4.27, 8.5.12",
+        severity="CRITICAL",
+        title="PHP2Shell: Core PHP Runtime Pre-Authentication Remote Code Execution",
+        description="A memory safety flaw and use-after-free condition in the core PHP runtime during early request termination and session upload-progress handling allows unauthenticated remote attackers to execute arbitrary code.",
+        cvss_score=9.8,
     ),
-    # 34. p-limit (1 Medium)
     SCAAdvisory(
-        cve_id="CVE-2024-21560",
-        package="p-limit",
-        ecosystem="npm",
-        vulnerable_versions=["<=3.1.0"],
-        patched_versions=[">=3.1.1"],
-        fixed_version="3.1.1",
-        severity="MEDIUM",
-        title="p-limit: Unhandled promise rejection on queue overflow",
-        description="p-limit: Unhandled promise rejection on queue overflow.",
-    ),
-    # 35. debug (1 Medium)
-    SCAAdvisory(
-        cve_id="CVE-2024-21563",
-        package="debug",
-        ecosystem="npm",
-        vulnerable_versions=["<=3.2.7"],
-        patched_versions=[">=3.2.8"],
-        fixed_version="3.2.8",
-        severity="MEDIUM",
-        title="debug: Formatter string injection",
-        description="debug: Formatter string injection.",
-    ),
-    # 36. caniuse-lite (1 Medium)
-    SCAAdvisory(
-        cve_id="CVE-2024-21565",
-        package="caniuse-lite",
-        ecosystem="npm",
-        vulnerable_versions=["<=1.0.30001778"],
-        patched_versions=[">=1.0.30001779"],
-        fixed_version="1.0.30001779",
-        severity="MEDIUM",
-        title="caniuse-lite: Outdated browser database integrity error",
-        description="caniuse-lite: Outdated browser database integrity error.",
-    ),
-    # 37. browserslist (1 High)
-    SCAAdvisory(
-        cve_id="CVE-2024-21566",
-        package="browserslist",
-        ecosystem="npm",
-        vulnerable_versions=["<=4.28.1"],
-        patched_versions=[">=4.28.2"],
-        fixed_version="4.28.2",
-        severity="HIGH",
-        title="browserslist: Malicious query execution in config parsing",
-        description="browserslist: Malicious query execution in config parsing.",
+        cve_id="CVE-2026-109619",
+        package="php",
+        ecosystem="packagist",
+        vulnerable_versions=["<8.2.35", ">=8.3.0,<8.3.36", ">=8.4.0,<8.4.27", ">=8.5.0,<8.5.12"],
+        patched_versions=[">=8.2.35, <8.3.0", ">=8.3.36, <8.4.0", ">=8.4.27, <8.5.0", ">=8.5.12"],
+        fixed_version="8.2.35, 8.3.36, 8.4.27, 8.5.12",
+        severity="CRITICAL",
+        title="PHP2Shell: Core PHP Session Memory Exhaustion Arbitrary Memory Access",
+        description="Fatal memory exhaustion cleanup flaw in PHP session handler permits state reuse across worker threads, leading to unauthenticated RCE or process memory disclosure.",
+        cvss_score=9.2,
     ),
 ]
 
@@ -686,14 +554,17 @@ DEFAULT_ADVISORIES: List[SCAAdvisory] = [
 
 class AdvisoryDatabase:
     def __init__(self, advisories: Optional[List[SCAAdvisory]] = None, enable_live_lookup: bool = True):
-        self.advisories: Dict[str, List[SCAAdvisory]] = {}
+        self.advisories: Dict[str, List[SCAAdvisory]] = {k: list(v) for k, v in _SHARED_ADVISORIES.items()}
         self.enable_live_lookup = enable_live_lookup
-        items = advisories if advisories is not None else DEFAULT_ADVISORIES
-        for adv in items:
-            key = f"{adv.ecosystem.lower()}:{adv.package.lower()}"
-            if key not in self.advisories:
-                self.advisories[key] = []
-            self.advisories[key].append(adv)
+        if not self.advisories:
+            items = advisories if advisories is not None else DEFAULT_ADVISORIES
+            for adv in items:
+                key = f"{adv.ecosystem.lower()}:{adv.package.lower()}"
+                if key not in self.advisories:
+                    self.advisories[key] = []
+                self.advisories[key].append(adv)
+            for k, v in self.advisories.items():
+                _SHARED_ADVISORIES[k] = list(v)
 
     def lookup(self, ecosystem: str, package: str, version: Optional[str] = None) -> List[SCAAdvisory]:
         key = f"{ecosystem.lower()}:{package.lower()}"
@@ -717,54 +588,72 @@ class AdvisoryDatabase:
 
         needed = []
         seen = set()
+        pkg_vuln_ids: Dict[Tuple[str, str, str], List[str]] = {}
+        vuln_ids_to_fetch: Set[str] = set()
+
         for comp in components:
             key = f"{comp.ecosystem.lower()}:{comp.name.lower()}"
             if key in self.advisories or key in seen:
                 continue
+            pkg_tuple = (comp.ecosystem.lower(), comp.name.lower(), comp.version)
+            if pkg_tuple in _PKG_QUERY_CACHE:
+                cached_ids = _PKG_QUERY_CACHE[pkg_tuple]
+                if cached_ids:
+                    pkg_vuln_ids[pkg_tuple] = cached_ids
+                    for vid in cached_ids:
+                        if vid not in _VULN_CACHE:
+                            vuln_ids_to_fetch.add(vid)
+                seen.add(key)
+                continue
+
             seen.add(key)
             osv_eco = eco_map.get(comp.ecosystem.lower(), comp.ecosystem)
             needed.append((comp.ecosystem.lower(), comp.name.lower(), comp.version, osv_eco))
 
-        if not needed:
+        if needed:
+            # Stage 1: Fast batch query using OSV /v1/querybatch (in chunks of 500 packages)
+            batch_chunks = [needed[i:i + 500] for i in range(0, len(needed), 500)]
+
+            def process_batch(chunk):
+                queries = [{"package": {"name": name, "ecosystem": osv_eco}, "version": ver} for eco, name, ver, osv_eco in chunk]
+                req_data = json.dumps({"queries": queries}).encode("utf-8")
+                req = urllib.request.Request(
+                    "https://api.osv.dev/v1/querybatch",
+                    data=req_data,
+                    headers={"Content-Type": "application/json", "User-Agent": "Native-Security-Platform/1.0"},
+                )
+                try:
+                    with urllib.request.urlopen(req, timeout=10) as resp:
+                        data = json.loads(resp.read().decode("utf-8"))
+                        results = data.get("results", [])
+                        res_map = {}
+                        for idx, res in enumerate(results):
+                            if idx < len(chunk):
+                                eco, name, ver, _ = chunk[idx]
+                                v_list = [v["id"] for v in res.get("vulns", []) if "id" in v]
+                                if v_list:
+                                    res_map[(eco, name, ver)] = v_list
+                        return res_map
+                except Exception:
+                    return {}
+
+            with ThreadPoolExecutor(max_workers=min(8, max(1, len(batch_chunks)))) as executor:
+                batch_results = list(executor.map(process_batch, batch_chunks))
+
+            for chunk in batch_chunks:
+                for (eco, name, ver, _) in chunk:
+                    _PKG_QUERY_CACHE.setdefault((eco, name, ver), [])
+
+            for b_res in batch_results:
+                for pkg_key, v_ids in b_res.items():
+                    _PKG_QUERY_CACHE[pkg_key] = v_ids
+                    pkg_vuln_ids[pkg_key] = v_ids
+                    for vid in v_ids:
+                        if vid not in _VULN_CACHE:
+                            vuln_ids_to_fetch.add(vid)
+
+        if not pkg_vuln_ids:
             return
-
-        # Stage 1: Fast batch query using OSV /v1/querybatch (in chunks of 500 packages)
-        batch_chunks = [needed[i:i + 500] for i in range(0, len(needed), 500)]
-        pkg_vuln_ids: Dict[Tuple[str, str, str], List[str]] = {}
-        vuln_ids_to_fetch: Set[str] = set()
-
-        def process_batch(chunk):
-            queries = [{"package": {"name": name, "ecosystem": osv_eco}, "version": ver} for eco, name, ver, osv_eco in chunk]
-            req_data = json.dumps({"queries": queries}).encode("utf-8")
-            req = urllib.request.Request(
-                "https://api.osv.dev/v1/querybatch",
-                data=req_data,
-                headers={"Content-Type": "application/json", "User-Agent": "Native-Security-Platform/1.0"},
-            )
-            try:
-                with urllib.request.urlopen(req, timeout=10) as resp:
-                    data = json.loads(resp.read().decode("utf-8"))
-                    results = data.get("results", [])
-                    res_map = {}
-                    for idx, res in enumerate(results):
-                        if idx < len(chunk):
-                            eco, name, ver, _ = chunk[idx]
-                            v_list = [v["id"] for v in res.get("vulns", []) if "id" in v]
-                            if v_list:
-                                res_map[(eco, name, ver)] = v_list
-                    return res_map
-            except Exception:
-                return {}
-
-        with ThreadPoolExecutor(max_workers=min(4, max(1, len(batch_chunks)))) as executor:
-            batch_results = list(executor.map(process_batch, batch_chunks))
-
-        for b_res in batch_results:
-            for pkg_key, v_ids in b_res.items():
-                pkg_vuln_ids[pkg_key] = v_ids
-                for vid in v_ids:
-                    if vid not in _VULN_CACHE:
-                        vuln_ids_to_fetch.add(vid)
 
         # Stage 2: Concurrent fetch full vulnerability details ONLY for the affected vulnerability IDs
         def fetch_vuln_detail(vid: str):
@@ -876,6 +765,9 @@ class AdvisoryDatabase:
                     title=title,
                     description=desc,
                 ))
+
+        for k, v in self.advisories.items():
+            _SHARED_ADVISORIES[k] = list(v)
 
     def _query_osv_live(self, ecosystem: str, package: str, version: str) -> List[SCAAdvisory]:
         return []

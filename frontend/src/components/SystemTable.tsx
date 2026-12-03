@@ -9,6 +9,7 @@ interface SystemTableProps {
   onViewDetails: (system: System) => void;
   onRefresh: () => void;
   isRefreshing?: boolean;
+  showActivityChanges?: boolean;
 }
 
 export const SystemTable: React.FC<SystemTableProps> = ({
@@ -16,6 +17,7 @@ export const SystemTable: React.FC<SystemTableProps> = ({
   onViewDetails,
   onRefresh,
   isRefreshing = false,
+  showActivityChanges = true,
 }) => {
   // Category sub-tabs: All systems vs Repo providers vs Ticketing providers
   const [activeCategory, setActiveCategory] = useState<SystemCategory>('all');
@@ -265,8 +267,9 @@ export const SystemTable: React.FC<SystemTableProps> = ({
               <th className="py-3 px-4 font-semibold">System owner</th>
               <th className="py-3 px-4 font-semibold">Workspace / Domain</th>
               <th className="py-3 px-4 font-semibold">Scope / Projects</th>
-              <th className="py-3 px-4 font-semibold">Activity / Changes</th>
-              <th className="py-3 px-4 font-semibold">Pending Tasks</th>
+              {showActivityChanges && (
+                <th className="py-3 px-4 font-semibold">Activity / Changes</th>
+              )}
               <th className="py-3 px-5 font-semibold text-right">Actions</th>
             </tr>
           </thead>
@@ -321,28 +324,16 @@ export const SystemTable: React.FC<SystemTableProps> = ({
                     </td>
 
                     {/* Activity / Changes */}
-                    <td className="py-3 px-4 text-[#24262B]">
-                      <span className="font-medium text-[#334155]">
-                        {isTicketing
-                          ? `${system.changeRequestsCount || 12} change requests`
-                          : `${system.pullRequestCount} pull requests`}
-                      </span>
-                    </td>
+                    {showActivityChanges && (
+                      <td className="py-3 px-4 text-[#24262B]">
+                        <span className="font-medium text-[#334155]">
+                          {isTicketing
+                            ? `${system.changeRequestsCount || 12} change requests`
+                            : `${system.pullRequestCount} pull requests`}
+                        </span>
+                      </td>
+                    )}
 
-                    {/* Pending Tasks */}
-                    <td className="py-3 px-4">
-                      {system.pendingTaskCount > 0 ? (
-                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[12px] font-medium bg-[#FFF7E6] text-[#C99532] border border-[#FFE7BA]">
-                          <span className="w-1.5 h-1.5 rounded-full bg-[#C99532]" />
-                          {system.pendingTaskCount}
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[12px] font-medium text-[#3FA76C]">
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          0
-                        </span>
-                      )}
-                    </td>
 
                     {/* Actions */}
                     <td className="py-3 px-5 text-right" onClick={(e) => e.stopPropagation()}>
@@ -359,7 +350,7 @@ export const SystemTable: React.FC<SystemTableProps> = ({
               })
             ) : (
               <tr>
-                <td colSpan={7} className="py-12 text-center text-[#8B8F98]">
+                <td colSpan={showActivityChanges ? 7 : 6} className="py-12 text-center text-[#8B8F98]">
                   <p className="text-[13px] font-medium">No systems found</p>
                   <p className="text-[11px] mt-0.5">
                     Try adjusting your filters or connecting a new change management system.

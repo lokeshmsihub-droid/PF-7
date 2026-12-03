@@ -35,14 +35,20 @@ class IaCDetector:
             if name == "dockerfile" or suffix == ".dockerfile" or name.startswith("dockerfile."):
                 return IaCFileType.DOCKERFILE
 
-        # 3. Helm Chart
+        # 3. Jenkinsfile / CI/CD
+        if name == "jenkinsfile" or name.startswith("jenkinsfile.") or (suffix == "" and "jenkins" in name):
+            return IaCFileType.JENKINS
+
+        # 4. Helm Chart
         if name in {"chart.yaml", "chart.yml"}:
             return IaCFileType.HELM
 
-        # If extension is not YAML or JSON, check if content has Dockerfile instructions
+        # If extension is not YAML or JSON, check if content has Dockerfile or Jenkins instructions
         if suffix not in {".yaml", ".yml", ".json"}:
             if content and cls.DOCKERFILE_INSTRUCTION_RE.search(content):
                 return IaCFileType.DOCKERFILE
+            if content and ("pipeline {" in content or "node {" in content):
+                return IaCFileType.JENKINS
             return IaCFileType.UNKNOWN
 
         # 4. YAML / JSON Inspection

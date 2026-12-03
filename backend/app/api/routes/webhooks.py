@@ -7,8 +7,8 @@ from datetime import datetime, UTC
 from fastapi import APIRouter, Request, Header, HTTPException, status, Depends, BackgroundTasks
 from sqlalchemy.orm import Session
 from app.api.dependencies import get_db
-from app.db.mongodb import MongoDBClient
-from app.models.orm import ConnectorAccountORM
+from app.db.raw_events import build_raw_event_orm
+from app.models.orm import ConnectorAccountORM, RawEventORM
 from app.services.event_processor import process_webhook_event_async
 from app.services.audit_service import AuditLogService
 
@@ -81,49 +81,44 @@ async def github_webhook(
 
     event_id = str(uuid.uuid4())
 
-    # 5. Save raw payload into MongoDB raw_events (with Idempotency check)
-    mongo = MongoDBClient()
-    try:
-        mongo.connect()
-        col = mongo.raw_events_collection
-        
-        # Deduplication check
-        existing = col.find_one({"payload_hash": payload_hash, "tenant_id": tenant_id})
-        if existing:
-            # Idempotency return: already received and stored
-            return {
-                "status": "accepted",
-                "event_id": existing["event_id"],
-                "event_type": x_github_event,
-                "duplicated": True
-            }
-            
-        # Resolve external ID from webhook if possible
-        external_id = str(
-            payload.get("number") 
-            or payload.get("id") 
-            or payload.get("sha") 
-            or payload.get("pull_request", {}).get("number")
-            or "webhook-event"
-        )
-        
-        col.insert_one({
-            "event_id": event_id,
-            "tenant_id": tenant_id,
-            "connector_account_id": account_id,
-            "source": "github",
-            "provider": "github",
+    # 5. Save raw payload into unified raw_events table (with Idempotency check)
+    existing = db.query(RawEventORM).filter_by(
+        payload_hash=payload_hash,
+        tenant_id=tenant_id
+    ).first()
+    if existing:
+        return {
+            "status": "accepted",
+            "event_id": existing.event_id,
             "event_type": x_github_event,
-            "external_id": external_id,
-            "received_at": datetime.now(UTC),
-            "sync_run_id": "webhook-run",
-            "payload": payload,
-            "payload_hash": payload_hash,
-            "processing_status": "RECEIVED",
-            "retry_count": 0
-        })
-    finally:
-        mongo.disconnect()
+            "duplicated": True
+        }
+
+    external_id = str(
+        payload.get("number")
+        or payload.get("id")
+        or payload.get("sha")
+        or payload.get("pull_request", {}).get("number")
+        or "webhook-event"
+    )
+
+    raw_event = build_raw_event_orm({
+        "event_id": event_id,
+        "tenant_id": tenant_id,
+        "connector_account_id": account_id,
+        "source": "github",
+        "provider": "github",
+        "event_type": x_github_event,
+        "external_id": external_id,
+        "received_at": datetime.now(UTC),
+        "sync_run_id": "webhook-run",
+        "payload": payload,
+        "payload_hash": payload_hash,
+        "processing_status": "RECEIVED",
+        "retry_count": 0
+    })
+    db.add(raw_event)
+    db.flush()
 
     # 6. Audit webhook received action
     AuditLogService.log_action(

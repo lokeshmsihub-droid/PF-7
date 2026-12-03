@@ -507,18 +507,21 @@ class JiraConnector(BaseConnector):
         try:
             records = self.collect(sync_request)
             
-            # Use shared collection service to push to MongoDB
+            # Use shared collection service to push to unified raw_events table
             from app.services.collection_service import CollectionService
-            from app.db.mongodb import MongoDBClient
-            
-            mongo = MongoDBClient()
-            collector = CollectionService(mongo.db)
-            
-            count = collector.store_collected_records(
-                tenant_id=getattr(self.config, 'tenant_id', 'default-tenant'),
-                sync_run_id=sync_request.sync_run_id,
-                records=records
-            )
+            from app.db.postgres import get_active_session
+
+            db_sess, owned = get_active_session()
+            try:
+                collector = CollectionService(db_sess)
+                count = collector.store_collected_records(
+                    tenant_id=getattr(self.config, 'tenant_id', 'default-tenant'),
+                    sync_run_id=sync_request.sync_run_id,
+                    records=records
+                )
+            finally:
+                if owned:
+                    db_sess.close()
             
             return SyncResult(
                 sync_run_id=sync_request.sync_run_id,

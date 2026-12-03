@@ -3,6 +3,7 @@ Native DAST & API Security Engine (Phase 4).
 Implements the NativeSecurityEngine contract for dynamic API scanning,
 runtime behavioral validation, authorization testing, and SAST-DAST finding correlation.
 """
+import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 import httpx
@@ -158,11 +159,17 @@ class NativeDASTEngine(NativeSecurityEngine):
                 # 3. Dynamic Probing on Candidate Endpoints
                 for endpoint in self.inventory.endpoints:
                     # SQLi Probe
-                    if endpoint.method == HttpMethod.GET and any(p.name in ["q", "query", "search", "id"] for p in endpoint.parameters):
+                    if endpoint.method == HttpMethod.GET and (
+                        any(p.name in ["q", "query", "search", "id"] for p in endpoint.parameters)
+                        or any(term in endpoint.path for term in ["search", "query"])
+                    ):
                         self._run_sqli_probe(client, endpoint)
 
                     # SSRF Probe
-                    if endpoint.method == HttpMethod.POST and any(p.name in ["url", "webhook", "callback"] for p in endpoint.parameters):
+                    if endpoint.method == HttpMethod.POST and (
+                        any(p.name in ["url", "webhook", "callback"] for p in endpoint.parameters)
+                        or any(term in endpoint.path for term in ["webhook", "callback", "fetch", "proxy"])
+                    ):
                         self._run_ssrf_probe(client, endpoint, valid_token)
 
                     # Mass Assignment Probe
@@ -256,7 +263,8 @@ class NativeDASTEngine(NativeSecurityEngine):
                 pass
 
     def _run_mass_assignment_probe(self, client: httpx.Client, endpoint: ApiEndpoint, token: Optional[str]) -> None:
-        target_url = f"{self.target_config.base_url}{endpoint.path.replace(':id', '1').replace('{id}', '1')}"
+        target_path = re.sub(r'\{[a-zA-Z0-9_]+\}|:[a-zA-Z0-9_]+', '1', endpoint.path)
+        target_url = f"{self.target_config.base_url}{target_path}"
         headers = {"Authorization": f"Bearer {token}"} if token else {}
         payload = {"is_admin": True, "role": "superuser"}
         self.safety_guard.authorize_request("PATCH", target_url, str(payload))
@@ -369,7 +377,7 @@ class NativeDASTEngine(NativeSecurityEngine):
                 cwe = ["CWE-942"]
                 sev = Severity.MEDIUM
                 title = f"Overly Permissive CORS Policy at {endpoint}"
-                remed = "Remove wildcard origin reflection when credentials are enabled."
+                remed = "Configure an explicit origin allowlist in server middleware. Do not dynamically reflect arbitrary client origins, and disallow credentials on public endpoints."
             elif "MASS" in tc_id:
                 cwe = ["CWE-915"]
                 sev = Severity.HIGH

@@ -5,9 +5,8 @@ from typing import Dict, Any, Optional
 from sqlalchemy.orm import Session
 from app.models.orm import (
     EvidenceMetadataORM, ChangeORM, AuthorizationORM, ApprovalORM,
-    TestORM, DeploymentORM, ChangeRollbackORM, AuditLogORM
+    TestORM, DeploymentORM, ChangeRollbackORM, AuditLogORM, RawEventORM
 )
-from app.db.mongodb import MongoDBClient
 from app.services.audit_service import AuditLogService
 
 class EvidenceValidationService:
@@ -149,19 +148,14 @@ class EvidenceValidationService:
         return "CURRENT"
 
     def validate_event_exists(self, evidence: EvidenceMetadataORM) -> bool:
-        """Verify that the raw event triggering this evidence exists in MongoDB."""
+        """Verify that the raw event triggering this evidence exists in the database."""
         if not evidence.event_id:
             return True
-        mongo = MongoDBClient()
         try:
-            mongo.connect()
-            col = mongo.raw_events_collection
-            evt = col.find_one({"event_id": evidence.event_id})
+            evt = self.db.query(RawEventORM).filter_by(event_id=evidence.event_id).first()
             return evt is not None
         except Exception:
             return False
-        finally:
-            mongo.disconnect()
 
     def validate_evidence(self, evidence: EvidenceMetadataORM) -> Dict[str, Any]:
         """Perform comprehensive lifecycle validations and persist status updates."""

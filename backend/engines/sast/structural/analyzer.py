@@ -9,6 +9,7 @@ from ..rules.schema import RuleMode, SASTRule
 from ..suppression.path_filter import PathFilter
 from .formula import FormulaEvaluator
 from .prefilter import LexicalPrefilter
+from engines.common.trigram import extract_trigrams
 
 
 class StructuralAnalyzer:
@@ -30,14 +31,16 @@ class StructuralAnalyzer:
 
         # Filter rules by language
         lang_rules = [r for r in rules if language.lower() in [l.lower() for l in r.languages]]
+        # Compute trigram profile once per file for O(1) subset prefiltering
+        file_trigrams = extract_trigrams(content)
 
         for rule in lang_rules:
             # 1. Path inclusion / exclusion
             if not PathFilter.matches(relative_path, rule.paths_include, rule.paths_exclude):
                 continue
 
-            # 2. Fast lexical prefilter
-            if not LexicalPrefilter.can_rule_match_file(rule, content):
+            # 2. Fast lexical and trigram prefilter
+            if not LexicalPrefilter.can_rule_match_file(rule, content, file_trigrams=file_trigrams):
                 continue
 
             # 3. Evaluate Search Mode formulas

@@ -12,6 +12,8 @@ class IaCFileType(str, Enum):
     DOCKERFILE = "dockerfile"
     HELM = "helm"
     ANSIBLE = "ansible"
+    JENKINS = "jenkins"
+    CICD = "cicd"
     YAML = "yaml"
     JSON = "json"
     UNKNOWN = "unknown"

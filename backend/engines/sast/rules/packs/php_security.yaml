@@ -1,0 +1,41 @@
+rules:
+  - id: php2shell-session-upload-progress-rce
+    message: "PHP session upload progress enabled/configured, exposing core runtime to PHP2Shell pre-authentication remote code execution (CVE-2026-109618 / CVE-2026-109619)."
+    severity: CRITICAL
+    confidence: HIGH
+    category: "Remote Code Execution"
+    remediation: "Upgrade PHP runtime to >= 8.2.35, >= 8.3.36, >= 8.4.27, or >= 8.5.12, and set session.upload_progress.enabled = Off in php.ini."
+    languages:
+      - php
+    metadata:
+      cwe: "CWE-416"
+      owasp: "A03:2021-Injection"
+      category: "Remote Code Execution"
+      cve: "CVE-2026-109618"
+    pattern-either:
+      - pattern: "session.upload_progress.enabled = On"
+      - pattern: "ini_set('session.upload_progress.enabled', ...)"
+      - pattern: 'ini_set("session.upload_progress.enabled", ...)'
+      - pattern: "session.upload_progress.cleanup = Off"
+
+  - id: php-arbitrary-command-execution-shell
+    message: "Dynamic execution primitive invoked with untrusted superglobal parameters, permitting arbitrary remote shell execution (PHP-to-Shell)."
+    severity: CRITICAL
+    confidence: HIGH
+    category: "Command Injection"
+    remediation: "Remove dynamic execution calls. Avoid passing user input to system/eval or use escapeshellarg() with strict command whitelists."
+    languages:
+      - php
+    metadata:
+      cwe: "CWE-78"
+      owasp: "A03:2021-Injection"
+      category: "Command Injection"
+    pattern-either:
+      - pattern: "eval($_GET[...])"
+      - pattern: "eval($_POST[...])"
+      - pattern: "system($_GET[...])"
+      - pattern: "system($_POST[...])"
+      - pattern: "shell_exec($_GET[...])"
+      - pattern: "shell_exec($_POST[...])"
+      - pattern: "passthru($_GET[...])"
+      - pattern: "passthru($_POST[...])"

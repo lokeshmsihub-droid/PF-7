@@ -29,25 +29,28 @@ class CorrelationService:
         return f"usr-{clean_handle}"
 
     def _find_change_ids_by_commit_in_mongodb(self, tenant_id: str, commit_sha: str) -> List[str]:
-        """Query MongoDB raw events to locate all pull request change IDs matching a commit SHA."""
+        """Query unified raw_events table to locate all pull request change IDs matching a commit SHA."""
         try:
-            from app.db.mongodb import MongoDBClient
-            mongo = MongoDBClient()
-            cursor = mongo.db.raw_events.find({
-                "tenant_id": tenant_id,
-                "event_type": "pull_request",
-                "$or": [
-                    {"payload.head.sha": commit_sha},
-                    {"payload.pull_request.head.sha": commit_sha},
-                    {"payload.merge_commit_sha": commit_sha},
-                    {"payload.pull_request.merge_commit_sha": commit_sha}
-                ]
-            })
+            from app.models.orm import RawEventORM
+            events = self.db.query(RawEventORM).filter(
+                RawEventORM.tenant_id == tenant_id,
+                RawEventORM.event_type == "pull_request"
+            ).all()
             change_ids = []
-            for event in cursor:
-                if "payload" in event and event["payload"]:
-                    pr = event["payload"].get("pull_request") or event["payload"]
-                    pr_num = pr.get("number")
+            for event in events:
+                payload = event.payload
+                if not payload:
+                    continue
+                pr = payload.get("pull_request") or payload
+                matched = (
+                    event.commit_sha == commit_sha
+                    or payload.get("head", {}).get("sha") == commit_sha
+                    or payload.get("pull_request", {}).get("head", {}).get("sha") == commit_sha
+                    or payload.get("merge_commit_sha") == commit_sha
+                    or payload.get("pull_request", {}).get("merge_commit_sha") == commit_sha
+                )
+                if matched:
+                    pr_num = pr.get("number") or event.pr_number
                     if pr_num:
                         change_ids.append(f"chg-pr-{pr_num}")
             return list(set(change_ids))
@@ -56,18 +59,19 @@ class CorrelationService:
         return []
 
     def _get_pr_commit_sha(self, tenant_id: str, change_id: str) -> Optional[str]:
-        """Fetch the head commit SHA for a given pull request change ID from MongoDB."""
+        """Fetch the head commit SHA for a given pull request change ID from raw_events."""
         try:
-            from app.db.mongodb import MongoDBClient
-            mongo = MongoDBClient()
-            pr_num = change_id.replace("chg-pr-", "")
-            event = mongo.db.raw_events.find_one({
-                "tenant_id": tenant_id,
-                "event_type": "pull_request",
-                "payload.pull_request.number": int(pr_num)
-            })
-            if event and "payload" in event:
-                return event["payload"].get("pull_request", {}).get("head", {}).get("sha")
+            from app.models.orm import RawEventORM
+            pr_num = int(change_id.replace("chg-pr-", ""))
+            events = self.db.query(RawEventORM).filter(
+                RawEventORM.tenant_id == tenant_id,
+                RawEventORM.event_type == "pull_request"
+            ).all()
+            for event in events:
+                payload = event.payload or {}
+                pr_obj = payload.get("pull_request") or {}
+                if event.pr_number == pr_num or pr_obj.get("number") == pr_num:
+                    return pr_obj.get("head", {}).get("sha") or event.commit_sha
         except Exception:
             pass
         return None

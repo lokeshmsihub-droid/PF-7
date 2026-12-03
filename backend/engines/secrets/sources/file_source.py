@@ -68,6 +68,13 @@ class FileSource:
                     if fp.suffix.lower() not in IGNORED_EXTENSIONS:
                         target_files.append(fp)
 
+        shard = None
+        try:
+            from app.services.zoekt_service import zoekt_service
+            shard = zoekt_service.get_shard_for_workspace(base_path_str)
+        except Exception:
+            pass
+
         for file_path in target_files:
             rel_path = str(file_path.relative_to(base_path)) if base_path.is_dir() else file_path.name
 
@@ -76,6 +83,18 @@ class FileSource:
                 if file_path.stat().st_size > max_file_size_bytes:
                     continue
             except OSError:
+                continue
+
+            # Zoekt RAM cache optimization: If already loaded in Zoekt shard, stream directly from RAM
+            if shard and rel_path in shard.file_contents:
+                for line_idx, line in enumerate(shard.file_contents[rel_path], start=1):
+                    yield SecretFragment(
+                        content=line,
+                        file_path=rel_path,
+                        line_number=line_idx,
+                        source_type="file",
+                        metadata={"abs_path": str(file_path)},
+                    )
                 continue
 
             try:

@@ -3,10 +3,10 @@ import hashlib
 from datetime import datetime, UTC
 from typing import Dict, Any, List, Optional
 from sqlalchemy.orm import Session
-from app.db.mongodb import MongoDBClient
 from app.models.orm import (
     ChangeORM, AuthorizationORM, ApprovalORM, TestORM, DeploymentORM,
-    ChangeRelationshipORM, EntityType, RelationshipType, ComplianceCheckORM, FindingORM
+    ChangeRelationshipORM, EntityType, RelationshipType, ComplianceCheckORM, FindingORM,
+    RawEventORM, ChangeStateORM
 )
 from app.services.correlation_service import CorrelationService
 from app.services.evaluation_service import EvaluationService
@@ -19,14 +19,6 @@ class ChangeMonitoringService:
 
     def __init__(self, db: Session):
         self.db = db
-        self.mongo = MongoDBClient()
-
-    def _get_mongo_col(self):
-        self.mongo.connect()
-        return self.mongo.db.change_states
-
-    def _close_mongo(self):
-        self.mongo.disconnect()
 
     def _build_state_dict(self, tenant_id: str, change_id: str) -> Dict[str, Any]:
         """Builds a deterministic, complete dictionary representation of a change's compliance state."""
@@ -259,10 +251,12 @@ class ChangeMonitoringService:
         curr_state = self._build_state_dict(tenant_id, change_id)
         new_hash = self.compute_state_hash(curr_state)
 
-        # 1. Fetch previous state from MongoDB
-        col = self._get_mongo_col()
-        prev_record = col.find_one({"change_id": change_id, "tenant_id": tenant_id})
-        prev_state = prev_record.get("state") if prev_record else {}
+        # 1. Fetch previous state from change_states table
+        prev_record = self.db.query(ChangeStateORM).filter_by(
+            change_id=change_id,
+            tenant_id=tenant_id
+        ).first()
+        prev_state = prev_record.state if prev_record else {}
 
         # 2. Compare
         changes = self.compare_state(prev_state, curr_state)
@@ -273,16 +267,20 @@ class ChangeMonitoringService:
             change.previous_state_hash = change.state_hash
             change.state_hash = new_hash
             change.last_observed_at = datetime.now(UTC).replace(tzinfo=None)
+
+            now_utc = datetime.now(UTC).replace(tzinfo=None)
+            if prev_record:
+                prev_record.state = curr_state
+                prev_record.updated_at = now_utc
+            else:
+                self.db.add(ChangeStateORM(
+                    change_id=change_id,
+                    tenant_id=tenant_id,
+                    state=curr_state,
+                    updated_at=now_utc
+                ))
             self.db.commit()
 
-            # Save state to MongoDB for next comparison
-            col.update_one(
-                {"change_id": change_id, "tenant_id": tenant_id},
-                {"$set": {"state": curr_state, "updated_at": datetime.now(UTC)}},
-                upsert=True
-            )
-
-        self._close_mongo()
         return {"changes": changes, "impact": impact, "prev_state": prev_state, "curr_state": curr_state}
 
     def trigger_reprocessing(self, tenant_id: str, change_id: str, impact: str, source_event_id: Optional[str] = None):
@@ -357,12 +355,9 @@ class ChangeMonitoringService:
         mapped_event_type = None
         if source_event_id:
             try:
-                from app.db.mongodb import MongoDBClient
-                mongo = MongoDBClient()
-                mongo.connect()
-                raw_ev = mongo.db.raw_events.find_one({"event_id": source_event_id})
+                raw_ev = self.db.query(RawEventORM).filter_by(event_id=source_event_id).first()
                 if raw_ev:
-                    raw_type = raw_ev.get("event_type")
+                    raw_type = raw_ev.event_type
                     if raw_type in ["pull_request", "pull_request_review"]:
                         mapped_event_type = "github_pr_changed"
                     elif raw_type == "workflow_run":
@@ -371,7 +366,6 @@ class ChangeMonitoringService:
                         mapped_event_type = "deployment_changed"
                     elif raw_type == "jira_issue":
                         mapped_event_type = "jira_approval_changed"
-                mongo.disconnect()
             except Exception:
                 pass
 

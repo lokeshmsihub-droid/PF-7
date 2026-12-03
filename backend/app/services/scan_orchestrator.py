@@ -7,6 +7,8 @@ computes explainable risk, and purges the workspace.
 from dataclasses import dataclass, field, asdict
 from typing import Any, Callable, Dict, List, Optional
 import os
+import threading
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 from app.models.canonical_finding import CanonicalFinding, Severity
@@ -15,6 +17,7 @@ from app.services.workspace_service import EphemeralWorkspace
 from app.services.exclusion_service import ExclusionService, ScanQualityMetrics
 from app.services.risk_engine import RiskEngine, RiskAssessment
 
+from engines.common.result import RawEngineResult
 from engines.secrets.engine import NativeSecretEngine
 from engines.sast.engine import NativeSASTEngine
 from engines.sbom.engine import NativeSBOMEngine
@@ -29,6 +32,28 @@ from engines.sbom.usage_analyzer import PackageUsageAnalyzer
 from app.services.git_service import GitService
 from app.services.vulnerability_kb_service import VulnerabilityKBService
 from app.services.finding_validation_service import FindingValidationService
+from app.services.zoekt_service import zoekt_service
+
+
+def _execute_engine_slot(cap_name: str, engine: Any, scan_target_path: str, scan_git_history: bool):
+    try:
+        if isinstance(engine, NativeSecretEngine) and scan_git_history:
+            engine.scan_git_history = True
+        scan_plan = {"skip_usage_analysis": True} if isinstance(engine, NativeSBOMEngine) else None
+        raw_res = engine.analyze(scan_target_path, scan_plan=scan_plan)
+        return cap_name, engine, raw_res
+    except Exception as exc:
+        raw_res = RawEngineResult(
+            engine_name=getattr(engine, "engine_name", cap_name),
+            capability=getattr(engine, "capability", cap_name),
+            status="FAILED",
+            duration_ms=0.0,
+            items_scanned=0,
+            raw_findings=[],
+            errors=[str(exc)],
+        )
+        return cap_name, engine, raw_res
+
 
 
 @dataclass
@@ -116,6 +141,7 @@ class ScanOrchestrator:
         scan_git_history: bool = False,
         selected_engine: Optional[str] = None,
         progress_callback: Optional[Callable[[str, Dict[str, Any]], None]] = None,
+        github_token: Optional[str] = None,
     ) -> ScanReport:
         """Run an end-to-end multi-capability native security scan on local path or remote Git URL."""
         with EphemeralWorkspace(tenant_id=self.tenant_id, scan_id=scan_id) as workspace:
@@ -133,6 +159,7 @@ class ScanOrchestrator:
                     target_dir=str(workspace.repo_dir),
                     branch=branch,
                     depth=None if scan_git_history else 1,
+                    github_token=github_token,
                 )
                 scan_target_path = str(workspace.repo_dir)
                 commit_sha = meta.commit_sha
@@ -150,6 +177,19 @@ class ScanOrchestrator:
             files_excluded = len(exclusion_log)
             files_analyzed = len(analyzable_files)
             coverage_pct = round((files_analyzed / max(total_discovered, 1)) * 100.0, 1)
+
+            # Zoekt Fleet Indexing & Acceleration (Non-blocking background thread)
+            try:
+                repo_id = repo_url or Path(target).name
+                zoekt_thread = threading.Thread(
+                    target=zoekt_service.index_workspace,
+                    args=(scan_target_path, repo_id, commit_sha or "HEAD"),
+                    daemon=True,
+                    name="zoekt-indexing-worker",
+                )
+                zoekt_thread.start()
+            except Exception:
+                pass
 
             # 2. Profile repository
             profile = RepositoryProfiler.profile(scan_target_path)
@@ -191,11 +231,33 @@ class ScanOrchestrator:
             engine_metrics: Dict[str, Any] = {}
 
             # 4. Execute Engines with 3-tier lifecycle
-            applicable_slots = [
-                s for s in engine_slots
-                if (not target_cap or s[0] == target_cap) and s[1].detect_applicability(profile_dict)
-            ]
-            total_applicable = len(applicable_slots)
+            CORE_CAPABILITY_NAMES = {
+                "Application Security",
+                "Dependency Security",
+                "Secret Detection",
+                "Infrastructure Security",
+                "Container Security",
+                "Software Inventory",
+                "API & Runtime Security",
+                "Penetration Testing",
+                "AI & Agent Security",
+            }
+
+            runnable_slots = []
+            slot_status: Dict[str, str] = {}
+
+            for cap_name, engine in engine_slots:
+                if target_cap and cap_name != target_cap:
+                    slot_status[cap_name] = "SKIPPED"
+                else:
+                    is_app = (cap_name in CORE_CAPABILITY_NAMES) or engine.detect_applicability(profile_dict)
+                    if not is_app:
+                        slot_status[cap_name] = "NOT_APPLICABLE"
+                    else:
+                        slot_status[cap_name] = "APPLICABLE"
+                        runnable_slots.append((cap_name, engine))
+
+            total_applicable = len(runnable_slots)
 
             if progress_callback:
                 progress_callback("START", {
@@ -204,10 +266,39 @@ class ScanOrchestrator:
                     "total_engines": total_applicable,
                 })
 
+            raw_results_by_cap: Dict[str, RawEngineResult] = {}
             completed_step = 0
+            step_lock = threading.Lock()
+
+            if runnable_slots:
+                # Concurrent execution across all applicable engines
+                max_workers = min(len(runnable_slots), 6)
+                with ThreadPoolExecutor(max_workers=max_workers) as executor:
+                    future_to_slot = {
+                        executor.submit(
+                            _execute_engine_slot, cap_name, engine, scan_target_path, scan_git_history
+                        ): (cap_name, engine)
+                        for cap_name, engine in runnable_slots
+                    }
+
+                    for future in as_completed(future_to_slot):
+                        cap_name, engine, raw_res = future.result()
+                        raw_results_by_cap[cap_name] = raw_res
+                        with step_lock:
+                            completed_step += 1
+                            curr_step = completed_step
+                        if progress_callback:
+                            progress_callback("ENGINE_COMPLETE", {
+                                "cap_name": cap_name,
+                                "step": curr_step,
+                                "total_steps": total_applicable,
+                                "duration_ms": raw_res.duration_ms,
+                            })
+
+            # Reconstruct coverage records & findings deterministically in canonical engine_slots order
             for cap_name, engine in engine_slots:
-                # If single engine requested, skip others
-                if target_cap and cap_name != target_cap:
+                status = slot_status.get(cap_name)
+                if status == "SKIPPED":
                     coverage_records.append(EngineCoverageRecord(
                         capability_name=cap_name,
                         engine_name=engine.engine_name,
@@ -218,10 +309,7 @@ class ScanOrchestrator:
                         findings_count=0,
                     ))
                     continue
-
-                is_applicable = engine.detect_applicability(profile_dict)
-
-                if not is_applicable:
+                elif status == "NOT_APPLICABLE":
                     coverage_records.append(EngineCoverageRecord(
                         capability_name=cap_name,
                         engine_name=engine.engine_name,
@@ -233,12 +321,9 @@ class ScanOrchestrator:
                     ))
                     continue
 
-                # Execute applicable engine
-                if isinstance(engine, NativeSecretEngine) and scan_git_history:
-                    engine.scan_git_history = True
-
-                raw_res = engine.analyze(scan_target_path)
-                completed_step += 1
+                raw_res = raw_results_by_cap.get(cap_name)
+                if not raw_res:
+                    continue
 
                 if cap_name == "Software Inventory":
                     # Separate Software Inventory from Security Findings
@@ -290,14 +375,6 @@ class ScanOrchestrator:
                     "duration_ms": raw_res.duration_ms,
                     "errors": raw_res.errors,
                 }
-
-                if progress_callback:
-                    progress_callback("ENGINE_COMPLETE", {
-                        "cap_name": cap_name,
-                        "step": completed_step,
-                        "total_steps": total_applicable,
-                        "duration_ms": raw_res.duration_ms,
-                    })
 
             if progress_callback:
                 progress_callback("FINISH", {
@@ -366,8 +443,11 @@ class ScanOrchestrator:
                 "Infrastructure Security": "IAC",
                 "Container Security": "CONTAINER",
                 "DAST / API Security": "DAST",
+                "API & Runtime Security": "DAST",
                 "Penetration Testing": "PENTEST",
                 "AI / Agent Security": "AI_SECURITY",
+                "AI & Agent Security": "AI_SECURITY",
+                "AI, LLM & Agent Security": "AI_SECURITY",
             }
             for rec in coverage_records:
                 eng_key = cap_to_engine_key.get(rec.capability_name)

@@ -1,6 +1,7 @@
 from datetime import datetime
 from typing import List, Optional
-from sqlalchemy import Table, Column, String, Text, DateTime, Integer, ForeignKey, JSON, Enum, UniqueConstraint, Boolean, Float
+from sqlalchemy import Table, Column, String, Text, DateTime, Integer, ForeignKey, JSON, Enum, UniqueConstraint, Boolean, Float, Index
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base, TimestampMixin
 import enum
@@ -211,7 +212,7 @@ class ChangeORM(Base, TimestampMixin):
     tenant_id: Mapped[str] = mapped_column(String(50), index=True, nullable=False)
     external_id: Mapped[str] = mapped_column(String(100), index=True, nullable=False)
     source: Mapped[str] = mapped_column(String(50), nullable=False)  # jira, servicenow
-    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
     description: Mapped[Optional[str]] = mapped_column(Text)
     change_type: Mapped[ORMChangeType] = mapped_column(Enum(ORMChangeType), nullable=False)
     
@@ -444,7 +445,7 @@ class FindingORM(Base, TimestampMixin):
     control_id: Mapped[str] = mapped_column(ForeignKey("controls.control_id"), index=True)
     change_id: Mapped[Optional[str]] = mapped_column(ForeignKey("changes.change_id"), index=True)
     severity: Mapped[str] = mapped_column(String(50), nullable=False)
-    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False)
     status: Mapped[str] = mapped_column(String(50), default="OPEN")
     resolved_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
@@ -467,7 +468,7 @@ class RemediationTaskORM(Base, TimestampMixin):
     finding_id: Mapped[str] = mapped_column(ForeignKey("findings.finding_id"), index=True)
     change_id: Mapped[Optional[str]] = mapped_column(ForeignKey("changes.change_id"), index=True)
     check_id: Mapped[Optional[str]] = mapped_column(ForeignKey("compliance_checks.check_id"), index=True)
-    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False)
     owner: Mapped[str] = mapped_column(String(100), nullable=False)
     owner_id: Mapped[Optional[str]] = mapped_column(String(100))
@@ -563,5 +564,224 @@ class ChangeDecisionORM(Base):
     remediation_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
 
     change: Mapped["ChangeORM"] = relationship(back_populates="decisions")
+
+
+class ScanRunORM(Base, TimestampMixin):
+    __tablename__ = "scan_runs"
+    
+    scan_id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    repository_id: Mapped[str] = mapped_column(String(100), index=True, nullable=False)
+    tenant_id: Mapped[Optional[str]] = mapped_column(String(50), index=True, nullable=True)
+    branch: Mapped[str] = mapped_column(String(100), default="main", nullable=False)
+    commit_sha: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    scanned_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
+    completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    status: Mapped[str] = mapped_column(String(50), default="RUNNING", nullable=False)  # RUNNING, COMPLETED, FAILED
+    scanner_version: Mapped[str] = mapped_column(String(50), default="1.0.0", nullable=False)
+    rule_set_version: Mapped[str] = mapped_column(String(50), default="2026.1", nullable=False)
+    scope_hash: Mapped[Optional[str]] = mapped_column(String(64), index=True, nullable=True)
+    risk_score: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    risk_level: Mapped[str] = mapped_column(String(50), default="LOW", nullable=False)
+    total_findings: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    new_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    fixed_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    persistent_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    reopened_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    delta_summary: Mapped[dict] = mapped_column(JSON, default=dict)
+    security_gate_verdict: Mapped[str] = mapped_column(String(50), default="PASSED")
+    scan_metadata: Mapped[dict] = mapped_column(JSON, default=dict)
+
+    snapshots: Mapped[List["ScanFindingSnapshotORM"]] = relationship(back_populates="scan_run", cascade="all, delete-orphan")
+
+
+class RepoFindingORM(Base, TimestampMixin):
+    __tablename__ = "repo_findings"
+    __table_args__ = (
+        UniqueConstraint("repository_id", "fingerprint", name="uq_repo_finding_fingerprint"),
+    )
+
+    finding_id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    repository_id: Mapped[str] = mapped_column(String(100), index=True, nullable=False)
+    tenant_id: Mapped[Optional[str]] = mapped_column(String(50), index=True, nullable=True)
+    fingerprint: Mapped[str] = mapped_column(String(255), index=True, nullable=False)
+    fingerprint_version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    capability: Mapped[str] = mapped_column(String(50), index=True, nullable=False)  # SAST, SCA, SECRETS, IAC, CONTAINER
+    rule_id: Mapped[str] = mapped_column(String(150), index=True, nullable=False)
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    severity: Mapped[str] = mapped_column(String(50), index=True, nullable=False)  # CRITICAL, HIGH, MEDIUM, LOW, INFO
+    status: Mapped[str] = mapped_column(String(50), default="OPEN", index=True, nullable=False)  # OPEN, RESOLVED, REOPENED, ACCEPTED_RISK, SUPPRESSED
+    first_seen_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
+    first_seen_scan_id: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    last_seen_scan_id: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    resolved_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    resolved_in_scan_id: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    sla_due_date: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    file_path: Mapped[str] = mapped_column(String(500), nullable=False)
+    current_line: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    cwe: Mapped[dict] = mapped_column(JSON, default=list)
+    cve: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    cvss_score: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    epss_score: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    cisa_kev: Mapped[bool] = mapped_column(Boolean, default=False)
+    threat_intel: Mapped[dict] = mapped_column(JSON, default=dict)
+    remediation: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+
+    snapshots: Mapped[List["ScanFindingSnapshotORM"]] = relationship(back_populates="finding", cascade="all, delete-orphan")
+
+
+class ScanFindingSnapshotORM(Base):
+    __tablename__ = "scan_finding_snapshots"
+    __table_args__ = (
+        UniqueConstraint("scan_id", "finding_id", name="uq_scan_finding_snapshot"),
+    )
+
+    snapshot_id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    scan_id: Mapped[str] = mapped_column(ForeignKey("scan_runs.scan_id"), index=True, nullable=False)
+    finding_id: Mapped[str] = mapped_column(ForeignKey("repo_findings.finding_id"), index=True, nullable=False)
+    state_in_scan: Mapped[str] = mapped_column(String(50), nullable=False)  # NEW, PERSISTENT, RESOLVED, REOPENED
+    severity_at_scan: Mapped[str] = mapped_column(String(50), nullable=False)
+    file_path: Mapped[str] = mapped_column(String(500), nullable=False)
+    line_number: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    end_line_number: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    snippet: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    evidence_reference: Mapped[dict] = mapped_column(JSON, default=dict)
+    observed_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
+
+    scan_run: Mapped["ScanRunORM"] = relationship(back_populates="snapshots")
+    finding: Mapped["RepoFindingORM"] = relationship(back_populates="snapshots")
+
+
+# ==============================================================================
+# Raw Event Ingestion & Monitoring State (Consolidated from MongoDB)
+# ==============================================================================
+
+class RawEventORM(Base):
+    """Relational replacement for MongoDB's raw_events collection."""
+    __tablename__ = "raw_events"
+
+    event_id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(String(50), index=True, nullable=False)
+    connector_account_id: Mapped[Optional[str]] = mapped_column(String(100), index=True, nullable=True)
+    source: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+    provider: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+    event_type: Mapped[Optional[str]] = mapped_column(String(100), index=True, nullable=True)
+    entity_type: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    external_id: Mapped[Optional[str]] = mapped_column(String(255), index=True, nullable=True)
+    sync_run_id: Mapped[Optional[str]] = mapped_column(String(100), index=True, nullable=True)
+    processing_status: Mapped[str] = mapped_column(String(50), default="RECEIVED", index=True, nullable=False)
+    retry_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    payload: Mapped[Optional[dict]] = mapped_column(JSON().with_variant(JSONB, "postgresql"), nullable=True)
+    payload_hash: Mapped[Optional[str]] = mapped_column(String(64), index=True, nullable=True)
+    commit_sha: Mapped[Optional[str]] = mapped_column(String(100), index=True, nullable=True)
+    pr_number: Mapped[Optional[int]] = mapped_column(Integer, index=True, nullable=True)
+    received_at: Mapped[Optional[datetime]] = mapped_column(DateTime, default=datetime.utcnow, nullable=True)
+    processing_started_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    normalized_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    correlated_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    evaluated_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    failed_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    last_error: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+
+
+class ChangeStateORM(Base):
+    """Relational replacement for MongoDB's change_states collection."""
+    __tablename__ = "change_states"
+
+    change_id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(String(50), primary_key=True)
+    state: Mapped[dict] = mapped_column(JSON().with_variant(JSONB, "postgresql"), default=dict, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+
+# ==============================================================================
+# SCA Vulnerability Intelligence Store (Consolidated from SQLite)
+# ==============================================================================
+
+class ScaAdvisoryORM(Base):
+    __tablename__ = "sca_advisories"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    canonical_id: Mapped[str] = mapped_column(String(120), unique=True, index=True, nullable=False)
+    cve_id: Mapped[Optional[str]] = mapped_column(String(120), index=True, nullable=True)
+    ghsa_id: Mapped[Optional[str]] = mapped_column(String(120), index=True, nullable=True)
+    osv_id: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    title: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    severity: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+    cvss_score: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    cvss_vector: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    cwe_ids: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    references_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    withdrawn: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    withdrawn_at: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    published_at: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    modified_at: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
+
+    aliases: Mapped[List["ScaAdvisoryAliasORM"]] = relationship(back_populates="advisory", cascade="all, delete-orphan")
+    sources: Mapped[List["ScaAdvisorySourceORM"]] = relationship(back_populates="advisory", cascade="all, delete-orphan")
+    packages: Mapped[List["ScaAffectedPackageORM"]] = relationship(back_populates="advisory", cascade="all, delete-orphan")
+
+
+class ScaAffectedPackageORM(Base):
+    __tablename__ = "sca_affected_packages"
+    __table_args__ = (
+        Index("idx_sca_pkg_eco_name", "ecosystem", "package_name"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    advisory_id: Mapped[int] = mapped_column(ForeignKey("sca_advisories.id", ondelete="CASCADE"), index=True, nullable=False)
+    ecosystem: Mapped[str] = mapped_column(String(100), nullable=False)
+    package_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    namespace: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    purl: Mapped[Optional[str]] = mapped_column(String(500), index=True, nullable=True)
+    fixed_versions_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+
+    advisory: Mapped["ScaAdvisoryORM"] = relationship(back_populates="packages")
+    ranges: Mapped[List["ScaAffectedRangeORM"]] = relationship(back_populates="package", cascade="all, delete-orphan")
+
+
+class ScaAffectedRangeORM(Base):
+    __tablename__ = "sca_affected_ranges"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    package_id: Mapped[int] = mapped_column(ForeignKey("sca_affected_packages.id", ondelete="CASCADE"), index=True, nullable=False)
+    range_type: Mapped[str] = mapped_column(String(50), nullable=False)
+    introduced: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    fixed: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    last_affected: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    raw_range: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    version_type: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+
+    package: Mapped["ScaAffectedPackageORM"] = relationship(back_populates="ranges")
+
+
+class ScaAdvisoryAliasORM(Base):
+    __tablename__ = "sca_advisory_aliases"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    advisory_id: Mapped[int] = mapped_column(ForeignKey("sca_advisories.id", ondelete="CASCADE"), index=True, nullable=False)
+    alias: Mapped[str] = mapped_column(String(120), index=True, nullable=False)
+
+    advisory: Mapped["ScaAdvisoryORM"] = relationship(back_populates="aliases")
+
+
+class ScaAdvisorySourceORM(Base):
+    __tablename__ = "sca_advisory_sources"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    advisory_id: Mapped[int] = mapped_column(ForeignKey("sca_advisories.id", ondelete="CASCADE"), index=True, nullable=False)
+    source_name: Mapped[str] = mapped_column(String(100), nullable=False)
+    source_record_id: Mapped[str] = mapped_column(String(150), nullable=False)
+    source_hash: Mapped[str] = mapped_column(String(128), nullable=False)
+    retrieved_at: Mapped[str] = mapped_column(String(100), nullable=False)
+    raw_metadata_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+
+    advisory: Mapped["ScaAdvisoryORM"] = relationship(back_populates="sources")
+
+
 
 

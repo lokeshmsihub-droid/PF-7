@@ -186,7 +186,7 @@ export const TriggerScanModal: React.FC<TriggerScanModalProps> = ({
 
     pollIntervalRef.current = setInterval(async () => {
       try {
-        const prog = await vulnerabilityService.getScanProgress(scanId);
+        const prog: any = await vulnerabilityService.getScanProgress(scanId);
         if (prog) {
           setScanProgress(prog);
 

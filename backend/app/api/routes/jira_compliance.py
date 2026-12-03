@@ -8,7 +8,6 @@ from app.models.orm import (
     ChangeDecisionORM, ConnectorAccountORM, EntityType, RelationshipType,
     CheckResultORM, UserORM
 )
-from app.db.mongodb import MongoDBClient
 from typing import List, Dict, Any, Optional
 from datetime import datetime, timezone, timedelta
 import re

@@ -3,14 +3,13 @@ import traceback
 from datetime import datetime, UTC
 from typing import Optional
 from sqlalchemy.orm import Session
-from app.db.postgres import SessionLocal
-from app.db.mongodb import MongoDBClient
+from app.db.postgres import get_active_session
+from app.models.orm import ComplianceCheckORM, RawEventORM
 from app.services.normalization_service import NormalizationService
 from app.services.correlation_service import CorrelationService
 from app.services.evaluation_service import EvaluationService
 from app.services.finding_service import FindingService
 from app.services.audit_service import AuditLogService
-from app.models.orm import ComplianceCheckORM
 
 # Strictly defined raw-event state machine transitions
 VALID_TRANSITIONS = {
@@ -23,24 +22,32 @@ VALID_TRANSITIONS = {
     "COMPLETED": [] # Terminal state
 }
 
-def transition_event_status(col, event_id: str, target_status: str, error_message: str = None):
+def transition_event_status(db_or_col, event_id: str, target_status: str, error_message: str = None):
     """Enforces the strict raw-event state machine validation and updates corresponding lifecycle timestamps."""
-    event = col.find_one({"event_id": event_id})
-    if not event:
-        raise ValueError(f"Event {event_id} not found")
-        
-    current_status = event.get("processing_status", "RECEIVED")
-    
+    is_sql_session = isinstance(db_or_col, Session)
+    if is_sql_session:
+        event_row = db_or_col.query(RawEventORM).filter_by(event_id=event_id).first()
+        if not event_row:
+            raise ValueError(f"Event {event_id} not found")
+        current_status = event_row.processing_status or "RECEIVED"
+        retry_count = event_row.retry_count or 0
+    else:
+        event = db_or_col.find_one({"event_id": event_id})
+        if not event:
+            raise ValueError(f"Event {event_id} not found")
+        current_status = event.get("processing_status", "RECEIVED")
+        retry_count = event.get("retry_count", 0)
+
     # Validate transition
     allowed = VALID_TRANSITIONS.get(current_status, [])
     if target_status not in allowed:
         raise ValueError(f"Invalid transition from {current_status} to {target_status}")
-        
+
     updates = {"processing_status": target_status}
     now = datetime.now(UTC).replace(tzinfo=None)
-    
+
     if target_status == "PROCESSING":
-        if event.get("retry_count", 0) >= 3:
+        if retry_count >= 3:
             raise ValueError(f"Retry limit of 3 attempts exceeded for event {event_id}")
         updates["processing_started_at"] = now
     elif target_status == "NORMALIZED":
@@ -54,33 +61,34 @@ def transition_event_status(col, event_id: str, target_status: str, error_messag
     elif target_status == "FAILED":
         updates["failed_at"] = now
         updates["last_error"] = error_message
-        
-    col.update_one({"event_id": event_id}, {"$set": updates})
+
+    if is_sql_session:
+        for k, v in updates.items():
+            setattr(event_row, k, v)
+        db_or_col.commit()
+    else:
+        db_or_col.update_one({"event_id": event_id}, {"$set": updates})
 
 def process_webhook_event_async(tenant_id: str, event_id: str, db: Optional[Session] = None):
     """Processes a raw webhook event asynchronously, enforcing validation transitions and logging audit trails."""
-    mongo = MongoDBClient()
-    mongo.connect()
-    col = mongo.raw_events_collection
-    
-    event = col.find_one({"event_id": event_id, "tenant_id": tenant_id})
-    if not event:
-        mongo.disconnect()
-        return
-
     own_session = False
     if db is None:
-        db = SessionLocal()
-        own_session = True
+        db, own_session = get_active_session()
+
+    event_row = db.query(RawEventORM).filter_by(event_id=event_id, tenant_id=tenant_id).first()
+    if not event_row:
+        if own_session:
+            db.close()
+        return
 
     try:
         # Move state: RECEIVED -> PROCESSING
-        transition_event_status(col, event_id, "PROCESSING")
-        
+        transition_event_status(db, event_id, "PROCESSING")
+
         # 1. Normalization
         norm_service = NormalizationService(db)
-        ev_type = event.get("event_type")
-        payload = event.get("payload")
+        ev_type = event_row.event_type
+        payload = event_row.payload
         
         # Ensure default environment/application structures
         norm_service._ensure_baseline_entities(tenant_id)
@@ -118,13 +126,13 @@ def process_webhook_event_async(tenant_id: str, event_id: str, db: Optional[Sess
             
         db.commit()
         # Move state: PROCESSING -> NORMALIZED
-        transition_event_status(col, event_id, "NORMALIZED")
+        transition_event_status(db, event_id, "NORMALIZED")
 
         # 2. Correlation
         corr_service = CorrelationService(db)
         corr_service.correlate_sync_run_entities(tenant_id)
         # Move state: NORMALIZED -> CORRELATED
-        transition_event_status(col, event_id, "CORRELATED")
+        transition_event_status(db, event_id, "CORRELATED")
 
         # 3. Continuous Monitoring, Change Detection & Re-evaluation
         from app.services.change_monitoring_service import ChangeMonitoringService
@@ -168,12 +176,12 @@ def process_webhook_event_async(tenant_id: str, event_id: str, db: Optional[Sess
 
         if evaluated:
             # Move state: CORRELATED -> EVALUATED
-            transition_event_status(col, event_id, "EVALUATED")
+            transition_event_status(db, event_id, "EVALUATED")
             # Move state: EVALUATED -> COMPLETED
-            transition_event_status(col, event_id, "COMPLETED")
+            transition_event_status(db, event_id, "COMPLETED")
         else:
             # Move state: CORRELATED -> COMPLETED
-            transition_event_status(col, event_id, "COMPLETED")
+            transition_event_status(db, event_id, "COMPLETED")
         
         # Audit Log for Webhook completed processing
         AuditLogService.log_action(
@@ -193,16 +201,14 @@ def process_webhook_event_async(tenant_id: str, event_id: str, db: Optional[Sess
         err_msg = f"{str(e)}\n{traceback.format_exc()}"
         # Move state to FAILED
         try:
-            transition_event_status(col, event_id, "FAILED", error_message=err_msg)
+            transition_event_status(db, event_id, "FAILED", error_message=err_msg)
         except Exception:
-            col.update_one(
-                {"event_id": event_id},
-                {"$set": {
-                    "processing_status": "FAILED",
-                    "failed_at": datetime.now(UTC).replace(tzinfo=None),
-                    "last_error": err_msg
-                }}
-            )
+            ev_row = db.query(RawEventORM).filter_by(event_id=event_id).first()
+            if ev_row:
+                ev_row.processing_status = "FAILED"
+                ev_row.failed_at = datetime.now(UTC).replace(tzinfo=None)
+                ev_row.last_error = err_msg
+                db.commit()
         
         # Log failure audit
         try:
@@ -222,4 +228,3 @@ def process_webhook_event_async(tenant_id: str, event_id: str, db: Optional[Sess
     finally:
         if own_session:
             db.close()
-        mongo.disconnect()

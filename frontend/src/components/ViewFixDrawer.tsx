@@ -44,6 +44,7 @@ export const ViewFixDrawer: React.FC<ViewFixDrawerProps> = ({
 
   // Modals state
   const [selectedEvidenceId, setSelectedEvidenceId] = useState<string | null>(null);
+  const [selectedEvidenceItem, setSelectedEvidenceItem] = useState<any>(null);
   const [isEvidenceModalOpen, setIsEvidenceModalOpen] = useState(false);
   const [selectedRawEventId, setSelectedRawEventId] = useState<string | null>(null);
   const [isRawEventModalOpen, setIsRawEventModalOpen] = useState(false);
@@ -56,7 +57,7 @@ export const ViewFixDrawer: React.FC<ViewFixDrawerProps> = ({
   );
 
   function buildVulnExplanation(ctrl: Control): CheckExplanation {
-    const isCompliant = ctrl.status === 'PASS' || ctrl.status === 'COMPLIANT' || ctrl.pendingCount === 0;
+    const isCompliant = ctrl.status === 'PASS' || (ctrl.status as string) === 'COMPLIANT' || ctrl.pendingCount === 0;
 
     const assertions = [
       {
@@ -83,7 +84,7 @@ export const ViewFixDrawer: React.FC<ViewFixDrawerProps> = ({
       {
         step: '1',
         label: 'Integrated Target',
-        value: ctrl.relatedChange?.repoName || 'ProductFactory-01/Agent_Builder_Node_V1',
+        value: ctrl.relatedChange?.repoName || (ctrl as any).application_id || 'Connected Repository',
         status: 'verified' as const
       },
       {
@@ -192,13 +193,16 @@ export const ViewFixDrawer: React.FC<ViewFixDrawerProps> = ({
     }
   };
 
-  const handleOpenEvidenceDetail = (evidenceId: string) => {
+  const handleOpenEvidenceDetail = (evidenceId: string, item?: any) => {
     setSelectedEvidenceId(evidenceId);
+    setSelectedEvidenceItem(item || null);
     setIsEvidenceModalOpen(true);
   };
 
-  const handleOpenRawEvent = (evidenceId: string) => {
+  const handleOpenRawEvent = (evidenceId: string, item?: any) => {
     setSelectedRawEventId(evidenceId);
+    setSelectedEvidenceItem(item || null);
+    setIsEvidenceModalOpen(false);
     setIsRawEventModalOpen(true);
   };
 
@@ -658,13 +662,13 @@ export const ViewFixDrawer: React.FC<ViewFixDrawerProps> = ({
                               </span>
                               <div className="flex items-center gap-1.5 shrink-0">
                                 <button
-                                  onClick={() => handleOpenEvidenceDetail(evId)}
+                                  onClick={() => handleOpenEvidenceDetail(evId, { ...item, evidence_id: evId, change_id: control.relatedChange?.changeId, repoName: control.relatedChange?.repoName })}
                                   className="px-2.5 py-1 text-[11px] font-medium text-[#5876D8] hover:text-white bg-white hover:bg-[#5876D8] border border-[#C9D5FA] hover:border-[#5876D8] rounded transition-colors"
                                 >
                                   View Evidence
                                 </button>
                                 <button
-                                  onClick={() => handleOpenRawEvent(evId)}
+                                  onClick={() => handleOpenRawEvent(evId, { ...item, evidence_id: evId, change_id: control.relatedChange?.changeId, repoName: control.relatedChange?.repoName })}
                                   className="px-2.5 py-1 text-[11px] font-medium text-[#666A73] hover:text-[#24262B] bg-[#FAFAFB] hover:bg-gray-100 border border-[#E8E9ED] rounded transition-colors flex items-center gap-1"
                                 >
                                   <Terminal className="w-3 h-3" />
@@ -754,14 +758,16 @@ export const ViewFixDrawer: React.FC<ViewFixDrawerProps> = ({
       {/* Evidence Detail Modal */}
       <EvidenceDetailModal
         evidenceId={selectedEvidenceId}
+        evidenceData={selectedEvidenceItem}
         isOpen={isEvidenceModalOpen}
         onClose={() => setIsEvidenceModalOpen(false)}
-        onViewRawEvent={(id) => handleOpenRawEvent(id)}
+        onViewRawEvent={(id) => handleOpenRawEvent(id, selectedEvidenceItem)}
       />
 
       {/* Raw Event Modal */}
       <RawEventModal
         evidenceId={selectedRawEventId}
+        evidenceData={selectedEvidenceItem}
         isOpen={isRawEventModalOpen}
         onClose={() => setIsRawEventModalOpen(false)}
       />

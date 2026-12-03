@@ -1,4 +1,5 @@
-from typing import Generator
+from contextvars import ContextVar
+from typing import Generator, Optional
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, Session
 from app.core.config import settings
@@ -17,6 +18,18 @@ SessionLocal = sessionmaker(
     autoflush=False,
     bind=engine
 )
+
+# Optional session override (used in transactional test fixtures)
+_session_override: ContextVar[Optional[Session]] = ContextVar("db_session_override", default=None)
+
+
+def get_active_session() -> tuple[Session, bool]:
+    """Return active overridden session (owned=False) or a new SessionLocal (owned=True)."""
+    override = _session_override.get()
+    if override is not None:
+        return override, False
+    return SessionLocal(), True
+
 
 def get_db() -> Generator[Session, None, None]:
     """Dependency generator to retrieve DB session context."""

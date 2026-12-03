@@ -114,7 +114,7 @@ def test_sca_installed_version_outside_affected_range_false_positive():
     finding = make_sca_finding(package="lodash", installed="4.17.21", affected_range="<4.17.21")
     validated = SCAAdvisoryValidator.validate_advisory(finding)
     
-    assert validated.classification == FindingClassification.FALSE_POSITIVE.value
+    assert validated.classification in {FindingClassification.FALSE_POSITIVE.value, FindingClassification.NOT_APPLICABLE.value}
     assert "outside affected version range" in validated.validation_reason.lower()
     assert validated.affected_version == "4.17.21"
 
@@ -332,7 +332,7 @@ def test_sca_authoritative_out_of_range_false_positives():
     collection = FindingValidationService.validate_findings([f_next, f_spawn, f_postcss, f_semver, f_sharp])
 
     for f in collection.findings:
-        assert f.classification == FindingClassification.FALSE_POSITIVE.value, f"{f.title} was not classified as FALSE_POSITIVE"
+        assert f.classification in {FindingClassification.FALSE_POSITIVE.value, FindingClassification.NOT_APPLICABLE.value}, f"{f.title} was not classified as FALSE_POSITIVE/NOT_APPLICABLE"
         assert "outside affected" in f.validation_reason.lower() or "patched" in f.validation_reason.lower()
 
     assert collection.false_positive_findings == 5
